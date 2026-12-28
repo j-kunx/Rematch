@@ -4,13 +4,12 @@ import { loadConfig } from "./config.ts";
 const config = loadConfig();
 const { server, scribble, geobingo, rooms } = createApp(config);
 
-await scribble.start();
 server.listen(config.port, () => console.log(`Rematch is running on port ${config.port}`));
 
 const shutdown = () => {
-  scribble.stop();
   rooms.close();
   geobingo.close();
+  scribble.close();
   server.closeAllConnections();
   server.close(() => process.exit(0));
 };

@@ -7,7 +7,7 @@ People meet in a room with a 4-letter code. The host picks a game, everyone move
 | Game | Path | Where it comes from |
 | --- | --- | --- |
 | GeoBingo | `/geobingo/` | Modified copy of [GeoBingo.io](https://github.com/s0er3n/GeoBingo.io), in this repository |
-| Scribble | `/draw/` | Unmodified [Scribble.rs](https://github.com/scribble-rs/scribble.rs) release, downloaded during setup |
+| Scribble | `/scribble/` | Written for this site, with the rules of [skribbl.io](https://skribbl.io/) |
 
 No database: rooms and scores live in memory and are gone after a restart.
 
@@ -20,7 +20,6 @@ You need Node 24 or newer.
 
    ```
    npm install
-   npm run setup
    npm run build
    ```
 
@@ -42,12 +41,12 @@ Free Render services sleep after 15 minutes without visitors and can take over a
 - Logins are signed, `HttpOnly` cookies that last 30 days. Changing `SITE_PASSWORD` signs everyone out and cancels all invites.
 - Login attempts are limited per address. Invite links last 24 hours.
 - Other websites cannot send requests or open game connections in a player's name.
-- Every GeoBingo message is validated, and only the host can use host actions.
-- Scribble.rs listens on a local port only, gets no secrets, and is checked against a pinned checksum.
+- Every message to a game is validated, and only the host can use host actions.
+- In Scribble, the word only goes to players who are allowed to know it.
 
 ## Add another game
 
-Build the game into `games/<name>` and mount it in `server/src/app.ts` behind `requireSession`. Add its id to `GAMES` in `server/src/rooms.ts`, open it in the `/start` route, and give it a name and cover in `server/public/assets`. Rooms show games in a frame. A game with its own server can be proxied the way `server/src/scribble.ts` does it.
+Give the game a server part like `server/src/scribble`, and serve its page in `server/src/app.ts` behind `requireSession`. Add its id to `GAMES` in `server/src/rooms.ts`, connect it in `games` and the `start` action in `server/src/app.ts`, and add its name, cover and lobby in `server/public/assets` (`games.js`, `art.js`, `lobbies.js`). Rooms show games in a frame.
 
 ## License
 

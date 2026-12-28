@@ -11,7 +11,6 @@
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "^6.0.1",
     "@fontsource/bagel-fat-one": "^6.0.0",
-    "@fontsource/caveat-brush": "^6.0.0",
     "express": "^5.2.0",
     "socket.io": "^4.8.3",
     "zod": "^4.3.0"

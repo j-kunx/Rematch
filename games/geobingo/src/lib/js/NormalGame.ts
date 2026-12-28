@@ -20,29 +20,7 @@ class Phase {
 }
 
 export interface Lobby extends StateOf<"lobby"> {}
-export class Lobby extends Phase {
-  startGame() {
-    socket.emit("startGame");
-  }
-  newRandomWord(i: number) {
-    socket.emit("newRandomWord", i);
-  }
-  newRandomWords(lockedWords: number[]) {
-    socket.emit("newRandomWords", lockedWords);
-  }
-  changeWord(newWord: string, i: number) {
-    socket.emit("changeWord", newWord, i);
-  }
-  deleteWord(i: number) {
-    socket.emit("deleteWord", i);
-  }
-  addWord() {
-    socket.emit("addWord");
-  }
-  addCustomWord(customWord: string) {
-    socket.emit("addCustomWords", customWord);
-  }
-}
+export class Lobby extends Phase {}
 
 export interface Ingame extends StateOf<"ingame"> {}
 export class Ingame extends Phase {
@@ -86,24 +64,6 @@ export class Score extends Phase {
   }
 }
 
-class Settings {
-  switchOnlyOfficialCoverage(val: boolean) {
-    socket.emit("onlyOfficialCoverage", val);
-  }
-  changeTime(time: number) {
-    socket.emit("changeTime", time);
-  }
-  changeLang(lang: string) {
-    socket.emit("changeLang", lang);
-  }
-  changeRestriction(data: { key: string; val: string } | null) {
-    socket.emit("changeRestriction", data);
-  }
-  switchAnonVoting(val: boolean) {
-    socket.emit("anonVoting", val);
-  }
-}
-
 const PHASES = {
   lobby: ["lobby", Lobby],
   ingame: ["ingame", Ingame],
@@ -112,7 +72,6 @@ const PHASES = {
 } as const;
 
 export class NormalGame {
-  settings = new Settings();
   currentPhase: any;
   currentPhaseString: (typeof PHASES)[keyof typeof PHASES][0];
 

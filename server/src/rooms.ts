@@ -1,10 +1,12 @@
 import { randomInt } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import type { Language } from "./geobingo/words.ts";
+import { defaultScribble, type ScribbleSettings } from "./scribble/settings.ts";
+import type { Avatar } from "./session.ts";
 
 export const GAMES = ["geobingo", "scribble"] as const;
 export type GameId = (typeof GAMES)[number];
-export type Person = { id: string; name: string };
+export type Person = { id: string; name: string; avatar: Avatar };
 type Member = Person & { streams: Set<ServerResponse>; awayTimer?: NodeJS.Timeout | undefined };
 
 export type Room = {
@@ -16,22 +18,25 @@ export type Room = {
   readonly banned: Set<string>;
   game: GameId;
   language: Language;
+  readonly scribble: ScribbleSettings;
   playing: { game: GameId; url: string } | null;
   lastActive: number;
 };
 
 /** What the games need to know about a room. */
 export type RoomEvents = {
+  created(room: Room, host: Person): void;
   joined(room: Room, person: Person): void;
   left(room: Room, id: string): void;
   hostChanged(room: Room): void;
   closed(room: Room): void;
+  /** The chosen game's settings, as shown in the lobby. */
+  lobby(room: Room, isHost: boolean): object | undefined;
 };
 
 const MAX_PLAYERS = 24;
 const MAX_ROOMS = 100;
 const MAX_STREAMS = 6;
-const AVATARS = 6;
 const IDLE_MS = 60 * 60 * 1000;
 // No vowels, so codes never spell words, and nothing that looks like another letter.
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
@@ -42,7 +47,6 @@ const send = (stream: ServerResponse, event: string, data: object) =>
 /** Rooms people meet in. Everyone in a room keeps one live connection to it, also during games. */
 export class Rooms {
   #rooms = new Map<string, Room>();
-  #avatars = new Map<string, number>();
   #events: RoomEvents;
   #awayMs: number;
   #heartbeat: NodeJS.Timeout;
@@ -87,9 +91,10 @@ export class Rooms {
     while (this.#rooms.has(code));
     const room: Room = {
       code, host: host.id, members: new Map(), banned: new Set(),
-      game: "geobingo", language, playing: null, lastActive: Date.now(),
+      game: "geobingo", language, scribble: defaultScribble(), playing: null, lastActive: Date.now(),
     };
     this.#rooms.set(code, room);
+    this.#events.created(room, host);
     return room;
   }
 
@@ -116,10 +121,10 @@ export class Rooms {
     if (!member) {
       member = { ...person, streams: new Set() };
       room.members.set(person.id, member);
-      this.#pickAvatar(room, person.id);
     }
     const joined = member;
     joined.name = person.name;
+    joined.avatar = person.avatar;
     clearTimeout(joined.awayTimer);
     joined.streams.add(stream);
     stream.once("close", () => {
@@ -191,25 +196,15 @@ export class Rooms {
     return true;
   }
 
-  rename(id: string, name: string): void {
+  /** Shows a new name or character in every room. */
+  updatePerson({ id, name, avatar }: Person): void {
     for (const room of this.#rooms.values()) {
       const member = room.members.get(id);
       if (!member) continue;
       member.name = name;
+      member.avatar = avatar;
       this.update(room);
     }
-  }
-
-  /** Keeps the character from earlier rooms, or finds the next one that nobody here has. */
-  #pickAvatar(room: Room, id: string, start = this.#avatars.get(id) ?? 0): void {
-    const taken = new Set([...room.members.keys()].filter((m) => m !== id).map((m) => this.#avatars.get(m)));
-    const wanted = Array.from({ length: AVATARS }, (_, i) => (start + i) % AVATARS);
-    this.#avatars.set(id, wanted.find((avatar) => !taken.has(avatar)) ?? start % AVATARS);
-  }
-
-  nextAvatar(room: Room, id: string): void {
-    this.#pickAvatar(room, id, (this.#avatars.get(id) ?? 0) + 1);
-    this.update(room);
   }
 
   /** Sends the current state to everyone in the room. */
@@ -219,7 +214,7 @@ export class Rooms {
       code: room.code,
       host: room.host,
       members: [...room.members.values()].map((m) => ({
-        id: m.id, name: m.name, avatar: this.#avatars.get(m.id) ?? 0, online: m.streams.size > 0,
+        id: m.id, name: m.name, avatar: m.avatar, online: m.streams.size > 0,
       })),
       maxPlayers: MAX_PLAYERS,
       game: room.game,
@@ -227,7 +222,8 @@ export class Rooms {
       playing: room.playing,
     };
     for (const member of room.members.values()) {
-      for (const stream of member.streams) send(stream, "state", { ...state, you: member.id });
+      const lobby = this.#events.lobby(room, member.id === room.host);
+      for (const stream of member.streams) send(stream, "state", { ...state, lobby, you: member.id });
     }
   }
 }

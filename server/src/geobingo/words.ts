@@ -1,6 +1,7 @@
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 
-export type Word = { word: string | { en: string; de: string } };
+type Text = string | { en: string; de: string };
+export type Word = { id: string; word: Text };
 export const LANGUAGES = ["en", "de"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
@@ -293,19 +294,21 @@ greek columns|griechische Säulen
 ancient ruins|antike Ruinen
 `;
 
-const WORDS: Word[] = LIST.trim()
+const WORDS: Text[] = LIST.trim()
   .split("\n")
   .map((line) => {
     const [en = "", de = en] = line.split("|");
-    return { word: { en, de } };
+    return { en, de };
   });
+
+export const newWord = (word: Text): Word => ({ id: randomBytes(6).toString("base64url"), word });
 
 /** Picks words that are not in the list yet. Returns fewer if there are not enough. */
 export function randomWords(count: number, exclude: Word[] = []): Word[] {
-  const pool = WORDS.filter((word) => !exclude.includes(word));
+  const pool = WORDS.filter((text) => !exclude.some(({ word }) => word === text));
   const picked: Word[] = [];
   while (picked.length < count && pool.length) {
-    picked.push(...pool.splice(randomInt(pool.length), 1));
+    picked.push(...pool.splice(randomInt(pool.length), 1).map(newWord));
   }
   return picked;
 }

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Room on Rematch</title>
     <link rel="icon" href="/assets/icon.svg" />
     <link rel="stylesheet" href="/assets/style.css" />
@@ -16,7 +16,7 @@
       </header>
       <div class="cols" id="cols" hidden>
         <main>
-          <div class="cover" id="cover"></div>
+          <div class="shelf" id="shelf" role="group" aria-label="Game"></div>
           <div class="story">
             <div class="text">
               <h1 id="title"></h1>
@@ -26,17 +26,8 @@
               <button class="btn go" type="button" id="start">Start game</button>
               <p class="wait" id="wait"></p>
             </div>
-            <div class="words">
-              <label id="language-field">Words in
-                <select id="language">
-                  <option value="en">English</option>
-                  <option value="de">Deutsch</option>
-                </select>
-              </label>
-              <span id="language-text"></span>
-            </div>
           </div>
-          <div class="shelf" id="shelf" role="group" aria-label="Game"></div>
+          <div id="settings"></div>
         </main>
         <aside class="ticket">
           <div class="stub">
@@ -46,7 +37,7 @@
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m8 12 4-4M9 5l1.5-1.5a4 4 0 0 1 6 6L15 11M11 15l-1.5 1.5a4 4 0 0 1-6-6L5 9" /></svg>
               <span id="copy-text" aria-live="polite">Copy <span class="extra">invite </span>link</span>
             </button>
-            <label class="manual" id="manual" hidden>Copy this link <input id="manual-link" readonly /></label>
+            <label class="manual" id="manual" hidden>Copy this link <input id="manual-link" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" readonly /></label>
           </div>
           <div class="seats">
             <h2 id="count" aria-live="polite"></h2>
@@ -75,13 +66,23 @@
         <button class="link" value="">Cancel</button>
       </form>
     </dialog>
+    <dialog id="me" aria-labelledby="me-title">
+      <form method="dialog">
+        <h2 id="me-title">Your character</h2>
+        <div id="character"></div>
+        <button class="btn" value="">Done</button>
+      </form>
+    </dialog>
     <dialog id="end" aria-labelledby="end-title">
       <form method="dialog">
         <h2 id="end-title">End the game for everyone?</h2>
+        <p id="end-note">Points only count once the final scores are on screen.</p>
         <button class="btn go" value="stop">Back to lobby</button>
         <button class="btn" value="" autofocus>Keep playing</button>
       </form>
     </dialog>
+
+    <template id="pencil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z" /></svg></template>
 
     <div class="notices">
       <p id="connection" role="status"></p>

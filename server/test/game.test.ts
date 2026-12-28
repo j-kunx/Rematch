@@ -13,11 +13,12 @@ const online = (id: string) => {
 };
 function setup(t: { after(fn: () => void): void }) {
   const [host, guest] = [online("host"), online("guest")];
-  const game = new Game(host, "room");
-  host.lobby = game;
+  const ended: string[] = [];
+  const game = new Game(host, "room", () => ended.push(game.phase));
+  game.join(host);
   game.join(guest);
   t.after(() => game.close());
-  return { game, host, guest };
+  return { game, host, guest, ended };
 }
 
 test("random words are unique and running out does not hang", () => {
@@ -28,7 +29,7 @@ test("random words are unique and running out does not hang", () => {
 });
 
 test("a full game scores two rounds, and going back to voting does not count twice", (t) => {
-  const { game, host, guest } = setup(t);
+  const { game, host, guest, ended } = setup(t);
   game.start();
   assert.ok(game.toggleCapture(host, pano, 0));
   assert.ok(game.toggleCapture(guest, pano, 1));
@@ -44,6 +45,7 @@ test("a full game scores two rounds, and going back to voting does not count twi
   assert.ok(state.gamePhase === "score");
   assert.deepEqual(state.score, { host: { id: "host", points: 2 } });
   game.nextRound();
+  assert.deepEqual(ended, ["lobby"], "the room hears about it");
   game.start();
   game.toggleCapture(host, pano, 0);
   game.end();
@@ -52,6 +54,13 @@ test("a full game scores two rounds, and going back to voting does not count twi
   assert.ok(state.gamePhase === "score");
   assert.equal(state.score.host?.points, 3);
   assert.equal(state.oldScore.host?.points, 2);
+  game.stop();
+  assert.equal(game.lobby().points.host, 3, "leaving the score screen keeps the round");
+  game.start();
+  game.toggleCapture(host, pano, 0);
+  game.stop();
+  assert.equal(game.lobby().points.host, 3, "an unfinished round does not count");
+  assert.equal(ended.length, 1, "stopping comes from the room itself");
 });
 
 test("locations stay secret during a round and names stay secret in anonymous voting", (t) => {
@@ -66,11 +75,9 @@ test("locations stay secret during a round and names stay secret in anonymous vo
   assert.equal(state.captures[0]?.player, null);
 });
 
-test("words cannot change and captures need a real word while a round is on", (t) => {
+test("captures need a real word", (t) => {
   const { game, host } = setup(t);
   game.start();
-  game.deleteWord(0);
-  assert.equal(game.words.length, 5);
   assert.equal(game.toggleCapture(host, pano, 99), false);
 });
 
@@ -94,7 +101,14 @@ test("scores survive leaving and coming back", (t) => {
   game.nextRound();
   game.leave(guest);
   assert.equal(game.join(guest), undefined);
-  const state = game.toGameState();
-  assert.ok(state.gamePhase === "lobby");
-  assert.equal(state.score.guest?.points, 1);
+  assert.equal(game.lobby().points.guest, 1);
+});
+
+test("someone back after a long time replaces their old entry, also as host", (t) => {
+  const { game, host } = setup(t);
+  game.leave(host);
+  const again = online("host");
+  game.join(again);
+  assert.equal(game.players.size, 2);
+  assert.equal(game.host, again);
 });

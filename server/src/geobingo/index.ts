@@ -3,11 +3,11 @@ import { Server, type Socket } from "socket.io";
 import { z } from "zod";
 import type { Config } from "../config.ts";
 import { isSameOrigin, RateLimiter } from "../security.ts";
-import type { Sessions } from "../session.ts";
+import type { Avatar, Sessions } from "../session.ts";
 import Game, { MAX_WORD_LENGTH, MAX_WORDS } from "./game.ts";
 import Player from "./player.ts";
 import { lookupRegion, REGION_KEYS } from "./region.ts";
-import { LANGUAGES, type Language } from "./words.ts";
+import type { Language } from "./words.ts";
 
 const IDLE_MS = 60 * 60 * 1000;
 
@@ -26,16 +26,38 @@ const panoSchema = z.object({
   }),
   position: z.object({ lat, long }),
 });
-const restrictionSchema = z.object({ key: z.enum(REGION_KEYS), val: z.string().max(200) }).nullable();
+
+const settingsSchema = z
+  .strictObject({
+    minutes: z.int().min(1).max(60),
+    onlyOfficialCoverage: z.boolean(),
+    anonVoting: z.boolean(),
+    restriction: z.strictObject({ key: z.enum(REGION_KEYS), val: z.string().regex(/^[A-Z]{2}$/) }).nullable(),
+  })
+  .partial();
+const wordId = z.string().max(32);
+const wordsSchema = z.discriminatedUnion("op", [
+  z.strictObject({ op: z.literal("add"), text: z.string().max(20_000).optional() }),
+  z.strictObject({ op: z.literal("edit"), id: wordId, text: z.string().trim().min(1).max(MAX_WORD_LENGTH) }),
+  z.strictObject({ op: z.literal("shuffle"), keep: z.array(wordId).max(MAX_WORDS) }),
+  z.strictObject({ op: z.literal("replace"), id: wordId }),
+  z.strictObject({ op: z.literal("remove"), id: wordId }),
+]);
+
+type Person = { id: string; name: string; avatar: Avatar };
 
 /** The room decides who is in and who is host, so the game asks it for both. */
-type RoomActions = { makeHost(code: string, id: string): void; kick(code: string, id: string): void };
+type RoomActions = {
+  makeHost(code: string, id: string): void;
+  kick(code: string, id: string): void;
+  /** The game went back to the lobby by itself. */
+  ended(code: string): void;
+};
 
 export function attachGeoBingo(server: HttpServer, config: Config, sessions: Sessions, room: RoomActions) {
   const players = new Map<string, Player>();
   const lobbies = new Map<string, Game>();
   const eventLimiter = new RateLimiter(500, 5000);
-  const regionLimiter = new RateLimiter(20, 60_000);
 
   const io = new Server(server, {
     path: "/geobingo/socket.io",
@@ -65,6 +87,7 @@ export function attachGeoBingo(server: HttpServer, config: Config, sessions: Ses
     let player = players.get(session.id);
     if (!player) players.set(session.id, (player = new Player(session.id, session.name)));
     player.name = session.name;
+    player.avatar = session.avatar;
     player.sockets.add(socket);
     player.lobby?.update();
     listen(socket, player);
@@ -105,16 +128,6 @@ export function attachGeoBingo(server: HttpServer, config: Config, sessions: Ses
       on(event, schema, (args) => {
         if (player.lobby?.host === player) return handler(player.lobby, args);
       });
-    const onHostSetting = <T extends z.ZodTuple>(
-      event: string,
-      schema: T,
-      handler: (game: Game, args: z.output<T>) => unknown,
-    ) =>
-      onHost(event, schema, (game, args) => {
-        if (game.phase !== "lobby") return;
-        handler(game, args);
-        game.update();
-      });
     const none = z.tuple([]);
 
     on("init", none, (_args, reply) => reply({ playerAndGame: player.state(), time: Date.now() }));
@@ -122,30 +135,6 @@ export function attachGeoBingo(server: HttpServer, config: Config, sessions: Ses
     onHost("makeHost", z.tuple([id]), (game, [target]) => room.makeHost(game.title, target));
     onHost("kick", z.tuple([id]), (game, [target]) => room.kick(game.title, target));
 
-    const word = z.string().trim().min(1).max(MAX_WORD_LENGTH);
-    onHost("newRandomWord", z.tuple([index]), (game, [i]) => game.newRandomWord(i));
-    onHost("newRandomWords", z.tuple([z.array(index).max(MAX_WORDS)]), (game, [locked]) => game.newRandomWords(locked));
-    onHost("changeWord", z.tuple([word, index]), (game, [value, i]) => game.changeWord(value, i));
-    onHost("deleteWord", z.tuple([index]), (game, [i]) => game.deleteWord(i));
-    onHost("addWord", none, (game) => game.addWord());
-    onHost("addCustomWords", z.tuple([z.string().max(20_000)]), (game, [value]) => game.addCustomWords(value));
-
-    onHostSetting("changeTime", z.tuple([z.coerce.number().int().min(1).max(60)]), (game, [v]) => (game.time = v));
-    onHostSetting("changeLang", z.tuple([z.enum(LANGUAGES)]), (game, [v]) => (game.lng = v));
-    onHostSetting("onlyOfficialCoverage", z.tuple([z.boolean()]), (game, [v]) => (game.onlyOfficialCoverage = v));
-    onHostSetting("changeRestriction", z.tuple([restrictionSchema]), (game, [v]) => {
-      if (v === null || config.regionKey) game.restriction = v;
-    });
-    onHost("anonVoting", z.tuple([z.boolean()]), (game, [v]) => {
-      game.anonVoting = v;
-      game.update();
-    });
-    on("getRegion", z.tuple([lat, long]), async ([a, b], reply) => {
-      if (!config.regionKey || !regionLimiter.hit(player.id)) return reply({});
-      reply(await lookupRegion(config.regionKey, a, b).catch(() => ({})));
-    });
-
-    onHost("startGame", none, (game) => game.start());
     onHost("endGame", none, (game) => game.end());
     on("capture", z.tuple([index, panoSchema]), async ([i, pano], reply) => {
       const game = player.lobby;
@@ -172,23 +161,72 @@ export function attachGeoBingo(server: HttpServer, config: Config, sessions: Ses
     onHost("nextRound", none, (game) => game.nextRound());
   }
 
-  const playerFor = (person: { id: string; name: string }): Player => {
+  const playerFor = (person: Person): Player => {
     let player = players.get(person.id);
     if (!player) players.set(person.id, (player = new Player(person.id, person.name)));
+    player.avatar = person.avatar;
     return player;
   };
 
+  /** The game of a room that is in the lobby, where words and settings may change. */
+  const inLobby = (code: string): Game | undefined => {
+    const game = lobbies.get(code);
+    return game?.phase === "lobby" ? game : undefined;
+  };
+
   return {
-    /** Opens the room's lobby. A lobby from earlier is kept, with its scores. */
-    open(code: string, host: { id: string; name: string }, language: Language): void {
+    /** Prepares the game of a new room. */
+    open(code: string, host: Person, language: Language): void {
       if (lobbies.has(code)) return;
-      const player = playerFor(host);
-      const game = new Game(player, code);
+      const game = new Game(playerFor(host), code, () => room.ended(code));
       game.lng = language;
       lobbies.set(code, game);
-      game.join(player);
     },
-    join(code: string, person: { id: string; name: string }): void {
+    lobby: (code: string) => lobbies.get(code)?.lobby(),
+    /** Changes settings. Returns a message if that did not work, like `words` and `start`. */
+    change(code: string, body: unknown): string | undefined {
+      const game = inLobby(code);
+      if (!game) return "End the current game first.";
+      const { data } = settingsSchema.safeParse(body);
+      if (!data) return "This setting is not possible.";
+      if (data.restriction && !config.regionKey) return "This server cannot limit places.";
+      if (data.minutes !== undefined) game.time = data.minutes;
+      if (data.onlyOfficialCoverage !== undefined) game.onlyOfficialCoverage = data.onlyOfficialCoverage;
+      if (data.anonVoting !== undefined) game.anonVoting = data.anonVoting;
+      if (data.restriction !== undefined) game.restriction = data.restriction;
+    },
+    words(code: string, body: unknown): string | undefined {
+      const game = inLobby(code);
+      if (!game) return "End the current game first.";
+      const { data } = wordsSchema.safeParse(body);
+      if (!data) return `Words need 1 to ${MAX_WORD_LENGTH} characters.`;
+      switch (data.op) {
+        case "add":
+          return game.addWords(data.text);
+        case "edit":
+          return void game.editWord(data.id, data.text);
+        case "shuffle":
+          return void game.replaceWords((id) => !data.keep.includes(id));
+        case "replace":
+          return void game.replaceWords((id) => id === data.id);
+        case "remove":
+          return void game.removeWord(data.id);
+      }
+    },
+    /** Begins a round right away with everyone in the room. */
+    start(code: string, people: Iterable<Person>, hostId: string): string | undefined {
+      const game = lobbies.get(code);
+      if (!game) return "This room is closed.";
+      if (!game.words.length) return "Add at least one word first.";
+      if (game.phase !== "lobby") game.stop();
+      for (const person of people) game.join(playerFor(person));
+      game.makeHost(hostId);
+      game.start();
+    },
+    stop(code: string): void {
+      lobbies.get(code)?.stop();
+    },
+    join(code: string, person: Person): void {
       lobbies.get(code)?.join(playerFor(person));
     },
     leave(code: string, playerId: string): void {

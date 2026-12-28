@@ -2,11 +2,31 @@
   import { api } from "$lib/js/api";
 </script>
 
-<div class="flex-1 flex flex-col justify-center items-center p-2">
-  {#if $api.player}
-    <div class="p-6 text-center shadow-lg bg-base-100 rounded-box">
-      <p>This round of GeoBingo is over or was not started from a room.</p>
-      <a href="/" target="_top" class="btn btn-primary mt-4">Back to Rematch</a>
-    </div>
-  {/if}
-</div>
+{#if $api.player}
+  <div class="login">
+    <h1 class="logo">GeoBingo</h1>
+    <p>There is no round running. Rounds start in a room on Rematch.</p>
+    <a class="btn go" href="/" target="_top">Back to Rematch</a>
+    <p class="quiet">
+      Based on <a class="link" href="https://github.com/s0er3n/GeoBingo.io" target="_blank" rel="noreferrer">GeoBingo.io</a>
+      by Sören Michaels, modified for private play.
+      <a class="link" href={window.GEOBINGO.sourceUrl} target="_blank" rel="noreferrer">Source code (AGPL-3.0)</a>
+    </p>
+  </div>
+{/if}
+
+<style>
+  .login {
+    text-align: center;
+  }
+  .logo {
+    color: var(--green-text);
+  }
+  .btn {
+    text-decoration: none;
+  }
+  .quiet {
+    margin-top: 1.5rem;
+    font-size: 0.9rem;
+  }
+</style>

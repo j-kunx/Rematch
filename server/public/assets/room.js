@@ -1,13 +1,15 @@
 import { api } from "./api.js";
-import { cover, face, freeSeat } from "./art.js";
+import { cover, freeSeat } from "./art.js";
+import { avatarSaver, bust, characterMaker } from "./character.js";
 import { games } from "./games.js";
+import { lobbyFor } from "./lobbies.js";
 
 const $ = (id) => document.getElementById(id);
 const code = location.pathname.split("/")[2].toUpperCase();
 if (location.hash) history.replaceState(null, "", location.pathname);
 
 let state = null;
-let installed = {};
+let site = {};
 
 /** Leaves unchanged text alone, so screen readers do not repeat it. */
 function setText(element, text) {
@@ -20,11 +22,15 @@ function showError(message) {
   setText($("error"), message);
   errorTimer = setTimeout(() => setText($("error"), ""), 6000);
 }
+/** Runs an action and tells whether it worked. If not, the page goes back to what the server knows. */
 async function act(action, body = {}) {
   try {
     await api(`rooms/${code}/${action}`, body);
+    return true;
   } catch (error) {
     showError(error.message);
+    if (state) render();
+    return false;
   }
 }
 
@@ -95,7 +101,8 @@ for (const button of document.querySelectorAll(".leave")) {
 }
 
 // --- Lobby ---
-let shownCover;
+let shownGame;
+let lobby;
 const picks = new Map();
 
 function buildShelf() {
@@ -103,16 +110,11 @@ function buildShelf() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "pick";
+    button.setAttribute("aria-label", game.name);
     const art = document.createElement("span");
     art.className = "cover";
     art.append(cover(id));
-    button.append(art, game.name);
-    if (installed[id] === false) {
-      button.disabled = true;
-      const note = document.createElement("small");
-      note.textContent = "Not installed on this server.";
-      button.append(note);
-    }
+    button.append(art);
     button.addEventListener("click", () => {
       if (state.game !== id) act("choose", { game: id });
     });
@@ -121,33 +123,28 @@ function buildShelf() {
   }
 }
 
-/** The answer to "start" makes the host the owner of a Scribble game, so the game opens after it. */
-let starting = false;
-
 function render() {
-  if (starting) return;
-  const { members, host, you, language, playing } = state;
+  const { members, host, you, playing } = state;
   const isHost = you === host;
   const hostName = members.find((member) => member.id === host)?.name ?? "the host";
   const game = games[state.game];
 
-  if (shownCover !== state.game) {
-    shownCover = state.game;
-    $("cover").replaceChildren(cover(state.game));
+  if (shownGame !== state.game) {
+    shownGame = state.game;
+    lobby = lobbyFor(state.game, act, site);
+    $("settings").replaceChildren(...lobby.elements);
   }
+  lobby.show(state.lobby, isHost, state.language);
   setText($("title"), isHost ? game.name : `${hostName} picked ${game.name}`);
   setText($("about"), game.about);
   setText($("wait"), `Waiting for ${hostName} to start`);
   $("start").hidden = !isHost;
   $("wait").hidden = isHost;
 
-  $("language-field").hidden = !isHost;
-  $("language-text").hidden = isHost;
-  if ($("language").value !== language) $("language").value = language;
-  setText($("language-text"), `Words in ${$("language").selectedOptions[0].text}`);
-
-  $("shelf").hidden = !isHost;
-  for (const [id, button] of picks) button.setAttribute("aria-pressed", id === state.game);
+  for (const [id, button] of picks) {
+    button.setAttribute("aria-pressed", id === state.game);
+    button.disabled = !isHost;
+  }
 
   setText($("count"), `${members.length} ${members.length === 1 ? "player" : "players"} in the room`);
   renderPeople(isHost);
@@ -159,6 +156,8 @@ function render() {
   $("stop").hidden = !isHost;
   $("bar-leave").hidden = isHost;
   if ($("end").open && (!isHost || !playing)) $("end").close("");
+  $("end-note").hidden = playing?.game !== "geobingo";
+  if (playing) $("me").close();
   renderGame(playing);
 }
 
@@ -168,6 +167,7 @@ const rows = new Map();
 function renderPeople(isHost) {
   const { members, host, you, maxPlayers } = state;
   const list = $("people");
+  const anyPoints = Object.keys(state.lobby.points ?? {}).length > 0;
   for (const [id, row] of rows) {
     if (members.some((member) => member.id === id)) continue;
     row.item.remove();
@@ -177,9 +177,10 @@ function renderPeople(isHost) {
     const isYou = id === you;
     let row = rows.get(id);
     if (!row) {
-      row = { item: document.createElement("li"), name: document.createElement("span"), note: document.createElement("small") };
+      row = { item: document.createElement("li"), name: document.createElement("span"), note: document.createElement("small"), points: document.createElement("small") };
       row.name.className = "name";
-      row.item.append(row.name, row.note);
+      row.points.className = "points";
+      row.item.append(row.name, row.note, row.points);
       rows.set(id, row);
     }
     const tag = isYou || isHost ? "button" : "span";
@@ -191,12 +192,13 @@ function renderPeople(isHost) {
       row.item.prepend(row.face);
       if (tag === "button") {
         row.face.type = "button";
-        row.face.addEventListener("click", () => (isYou ? act("avatar") : showMember(id)));
+        row.face.addEventListener("click", () => (isYou ? showMaker() : showMember(id)));
       }
     }
-    if (row.avatar !== avatar) {
-      row.avatar = avatar;
-      row.face.replaceChildren(face(avatar));
+    if (row.avatar !== String(avatar)) {
+      row.avatar = String(avatar);
+      row.face.replaceChildren(bust(avatar));
+      if (isYou) row.face.append(pencil());
     }
     if (tag === "button") {
       row.face.title = isYou ? "Change your character" : `Options for ${name}`;
@@ -206,10 +208,26 @@ function renderPeople(isHost) {
     row.name.title = name;
     const notes = [isYou && "You", id === host && "Host", !online && "Away"].filter(Boolean);
     setText(row.note, notes.map((note, n) => (n ? note.toLowerCase() : note)).join(", "));
+    const points = state.lobby.points?.[id] ?? 0;
+    setText(row.points, anyPoints ? `${points} ${points === 1 ? "point" : "points"}` : "");
     row.item.classList.toggle("away", !online);
     if (list.children[i] !== row.item) list.insertBefore(row.item, list.children[i]);
   });
   $("free").hidden = members.length >= maxPlayers;
+}
+
+// --- Your own character ---
+const pencil = () => {
+  const badge = document.createElement("span");
+  badge.className = "edit";
+  badge.append($("pencil").content.cloneNode(true));
+  return badge;
+};
+const saver = avatarSaver((error) => showError(error.message));
+function showMaker() {
+  const { avatar } = state.members.find((member) => member.id === state.you);
+  characterMaker($("character"), avatar, saver.save);
+  $("me").showModal();
 }
 
 let openMember;
@@ -225,17 +243,9 @@ $("member").addEventListener("close", () => {
 });
 
 $("start").addEventListener("click", async () => {
-  if (starting) return;
-  starting = true;
-  $("start").textContent = "Starting";
+  $("start").disabled = true;
   await act("start");
-  starting = false;
-  $("start").textContent = "Start game";
-  render();
-});
-$("language").addEventListener("change", async () => {
-  await act("language", { language: $("language").value });
-  render(); // Puts the old language back if that did not work
+  $("start").disabled = false;
 });
 
 // --- Invite link. The token is fetched ahead because browsers only allow copying right after a click. ---
@@ -287,6 +297,12 @@ function renderGame(playing) {
   frame.src = url;
   $("game").append(frame);
 }
+// A phone's keyboard covers the page. This keeps the game in the part that is left.
+visualViewport?.addEventListener("resize", () => {
+  const covered = visualViewport.scale === 1 && innerHeight - visualViewport.height > 100;
+  $("game").style.height = covered ? `${visualViewport.height}px` : "";
+  if (covered && !$("game").hidden) scrollTo(0, 0);
+});
 $("stop").addEventListener("click", () => {
   $("end").returnValue = "";
   $("end").showModal();
@@ -302,7 +318,7 @@ $("code").textContent = code;
 $("bar-code").textContent = code;
 $("free").querySelector(".face").append(freeSeat());
 try {
-  installed = (await api("me")).games;
+  site = await api("me");
 } catch (error) {
   showError(error.message);
 }

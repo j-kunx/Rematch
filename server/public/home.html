@@ -22,22 +22,23 @@
           <ul class="games" id="games"></ul>
         </main>
         <aside class="ticket">
-          <form class="stub" id="join" novalidate>
-            <label for="code">Got a code?</label>
-            <input class="big" id="code" name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD" aria-describedby="join-error" />
+          <form class="stub" id="join" autocomplete="off" novalidate>
+            <label for="room">Got a code?</label>
+            <input class="big" id="room" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD" aria-describedby="join-error" />
             <button class="btn" type="submit">Join room</button>
             <p class="error" id="join-error" role="alert"></p>
           </form>
-          <form class="seats" id="rename">
+          <form class="seats" id="rename" autocomplete="off">
             <div class="field">
-              <label for="name">Nickname</label>
+              <label for="nick">Nickname</label>
               <div class="row">
-                <input id="name" name="name" autocomplete="nickname" minlength="2" maxlength="24" required spellcheck="false" />
+                <input id="nick" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" minlength="2" maxlength="24" required spellcheck="false" />
                 <button class="btn" type="submit" id="save" hidden>Save</button>
               </div>
             </div>
             <p class="quiet" id="saved" role="status"></p>
             <p class="error" id="name-error" role="alert"></p>
+            <div id="character"></div>
           </form>
         </aside>
       </div>

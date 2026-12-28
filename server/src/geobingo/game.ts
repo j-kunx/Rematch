@@ -1,6 +1,6 @@
 import Player from "./player.ts";
 import type { RegionKey } from "./region.ts";
-import { randomWords, type Language, type Word } from "./words.ts";
+import { newWord, randomWords, type Language, type Word } from "./words.ts";
 
 export type Pano = {
   pano: { pano: string; pov: { heading: number; pitch: number; zoom: number } };
@@ -24,6 +24,7 @@ export const MAX_WORDS = 200;
 export const MAX_WORD_LENGTH = 100;
 
 export default class Game {
+  /** The code of the room. */
   readonly title: string;
   host: Player;
   phase: Phase = "lobby";
@@ -47,11 +48,13 @@ export default class Game {
   #endsAt = 0;
   #roundTimer: NodeJS.Timeout | undefined;
   #updateTimer: NodeJS.Timeout | undefined;
+  /** Called when the game goes back to the lobby by itself. */
+  readonly #ended: () => void;
 
-  constructor(host: Player, title: string) {
+  constructor(host: Player, title: string, ended: () => void) {
     this.host = host;
     this.title = title;
-    this.players.add(host);
+    this.#ended = ended;
     this.words = randomWords(5);
   }
 
@@ -75,6 +78,13 @@ export default class Game {
   join(player: Player): string | undefined {
     if (this.kicked.has(player.id)) return "You were kicked from this lobby.";
     if (player.lobby && player.lobby !== this) player.lobby.leave(player);
+    // Someone who was gone for long comes back as a new object.
+    for (const old of this.players) {
+      if (old === player || old.id !== player.id) continue;
+      this.players.delete(old);
+      for (const capture of this.captures) if (capture.player === old) capture.player = player;
+    }
+    if (this.host.id === player.id) this.host = player;
     this.players.add(player);
     player.lobby = this;
     this.update();
@@ -103,56 +113,55 @@ export default class Game {
     const before = this.captures.slice(0, this.captureIndex).filter((c) => c.player !== player).length;
     this.captures = this.captures.filter((c) => c.player !== player);
     this.captureIndex = Math.max(0, Math.min(before, this.captures.length - 1));
-    if (this.phase === "gameover" && !this.captures.length) this.#toLobby();
+    if (this.phase === "gameover" && !this.captures.length) this.#finish();
     this.update();
   }
 
   // --- Lobby ---
 
-  /** Words are numbered by position, so they must not change while a round is on. */
-  #editWords(edit: () => void): void {
-    if (this.phase !== "lobby") return;
-    edit();
+  /** What the room shows before a round. */
+  lobby() {
+    return {
+      words: this.words.map((word) => ({ id: word.id, text: this.#text(word) })),
+      minutes: this.time,
+      onlyOfficialCoverage: this.onlyOfficialCoverage,
+      anonVoting: this.anonVoting,
+      restriction: this.restriction,
+      points: Object.fromEntries(Object.values(this.#score(this.#scoredBefore)).map((s) => [s.id, s.points])),
+    };
+  }
+
+  /** Adds a random word, or the given ones separated by ";". Returns a message if there is no space. */
+  addWords(input?: string): string | undefined {
+    const texts = input?.split(";").map((text) => text.trim()).filter(Boolean);
+    if (texts?.some((text) => text.length > MAX_WORD_LENGTH)) return `A word can have up to ${MAX_WORD_LENGTH} characters.`;
+    if (this.words.length + (texts?.length ?? 1) > MAX_WORDS) return `A round can have up to ${MAX_WORDS} words.`;
+    const words = texts ? texts.map(newWord) : randomWords(1, this.words);
+    if (!words.length) return texts ? "Enter a word first." : "There are no more random words.";
+    this.words.push(...words);
+  }
+
+  editWord(id: string, text: string): void {
+    // An unchanged word keeps its translation.
+    this.words = this.words.map((word) => (word.id === id && this.#text(word) !== text ? { id, word: text } : word));
+  }
+
+  /** Swaps the matching words for new random ones. */
+  replaceWords(matches: (id: string) => boolean): void {
+    const fresh = randomWords(this.words.length, this.words);
+    this.words = this.words.map((word) => (matches(word.id) ? (fresh.pop() ?? word) : word));
+  }
+
+  removeWord(id: string): void {
+    this.words = this.words.filter((word) => word.id !== id);
+  }
+
+  /** Ends whatever is going on. A round only counts once its final scores are shown. */
+  stop(): void {
+    if (this.phase === "score") this.#scoredBefore.push(...this.#scoredNow);
+    this.#scoredNow = [];
+    this.#toLobby();
     this.update();
-  }
-
-  newRandomWord(i: number): void {
-    this.#editWords(() => {
-      const [word] = randomWords(1, this.words);
-      if (word && this.words[i]) this.words[i] = word;
-    });
-  }
-
-  newRandomWords(locked: number[]): void {
-    this.#editWords(() => {
-      const fresh = randomWords(this.words.length, this.words);
-      this.words = this.words.map((word, i) => (locked.includes(i) ? word : (fresh.pop() ?? word)));
-    });
-  }
-
-  changeWord(word: string, i: number): void {
-    this.#editWords(() => {
-      if (this.words[i]) this.words[i] = { word };
-    });
-  }
-
-  deleteWord(i: number): void {
-    this.#editWords(() => this.words.splice(i, 1));
-  }
-
-  addWord(): void {
-    this.#editWords(() => {
-      if (this.words.length < MAX_WORDS) this.words.push(...randomWords(1, this.words));
-    });
-  }
-
-  addCustomWords(input: string): void {
-    this.#editWords(() => {
-      for (const part of input.split(";")) {
-        const word = part.trim();
-        if (word && word.length <= MAX_WORD_LENGTH && this.words.length < MAX_WORDS) this.words.push({ word });
-      }
-    });
   }
 
   // --- Round ---
@@ -164,7 +173,6 @@ export default class Game {
     this.phase = "ingame";
     this.#startedAt = Date.now();
     this.#endsAt = this.#startedAt + this.time * 60_000;
-    clearTimeout(this.#roundTimer);
     this.#roundTimer = setTimeout(() => this.end(), this.time * 60_000);
     this.update();
   }
@@ -197,7 +205,8 @@ export default class Game {
     clearTimeout(this.#roundTimer);
     this.captureIndex = 0;
     this.captures.sort((a, b) => a.word - b.word);
-    this.phase = this.captures.length ? "gameover" : "lobby";
+    if (this.captures.length) this.phase = "gameover";
+    else this.#finish();
     this.update();
   }
 
@@ -240,13 +249,17 @@ export default class Game {
 
   nextRound(): void {
     if (this.phase !== "score") return;
-    this.#scoredBefore.push(...this.#scoredNow);
-    this.#scoredNow = [];
+    this.stop();
+    this.#ended();
+  }
+
+  #finish(): void {
     this.#toLobby();
-    this.update();
+    this.#ended();
   }
 
   #toLobby(): void {
+    clearTimeout(this.#roundTimer);
     this.phase = "lobby";
     this.captures = [];
     this.captureIndex = 0;
@@ -265,11 +278,15 @@ export default class Game {
   // --- What players get to see ---
 
   #person(player: Player) {
-    return { id: player.id, name: player.name, online: player.online && player.lobby === this };
+    return { id: player.id, name: player.name, avatar: player.avatar, online: player.online && player.lobby === this };
+  }
+
+  #text({ word }: Word): string {
+    return typeof word === "string" ? word : word[this.lng];
   }
 
   #words() {
-    return this.words.map(({ word }) => ({ word: typeof word === "string" ? word : word[this.lng] }));
+    return this.words.map((word) => ({ word: this.#text(word) }));
   }
 
   #people() {
@@ -290,12 +307,6 @@ export default class Game {
         return {
           ...base,
           gamePhase: "lobby" as const,
-          players: this.#people(),
-          score: this.#score(this.#scoredBefore),
-          time: this.time,
-          anonVoting: this.anonVoting,
-          onlyOfficialCoverage: this.onlyOfficialCoverage,
-          restriction: this.restriction,
         };
       case "ingame":
         return {

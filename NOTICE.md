@@ -9,14 +9,15 @@ Changed in December 2026:
 - Rewrote the server: validated messages, no Supabase, players identified by the site login, built-in word list in English and German.
 - Removed accounts through Twitch, chat voting, donations, badges, emotes, and the "Against Humanity" and matchmaking modes.
 - Moved the client to Svelte 5 and to the `/geobingo/` path, and to OpenStreetMap for the small maps.
+- Redesigned the client to match this site, with the players' characters, and removed Tailwind and daisyUI.
 
-## Scribble.rs
+## Scribble
 
-[Scribble.rs](https://github.com/scribble-rs/scribble.rs), Copyright (c) 2019 scribble-rs, BSD 3-Clause License. It is not part of this repository; `scripts/fetch-scribble.ts` downloads the official release and it runs as a separate program.
+Written for this project. It follows the rules of [skribbl.io](https://skribbl.io/), but shares no code, words or pictures with it.
 
 ## Fonts
 
-Bagel Fat One, Caveat Brush and Schibsted Grotesk are under the SIL Open Font License 1.1 and are installed through their `@fontsource` packages.
+Bagel Fat One and Schibsted Grotesk are under the SIL Open Font License 1.1 and are installed through their `@fontsource` packages.
 
 ## Map data
 

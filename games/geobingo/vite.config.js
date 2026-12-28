@@ -8,7 +8,7 @@ export default {
     sveltekit({
       adapter: adapter({ fallback: "index.html" }),
       paths: { base: "/geobingo", relative: false },
-      alias: { $lib: "src/lib" },
+      alias: { $lib: "src/lib", $site: "../../server/public/assets" },
       // The components still use Svelte 4 syntax, which Svelte 5 runs as is.
       onwarn(warning, handler) {
         if (/^a11y|deprecated|perf_|self_closing/.test(warning.code)) return;
@@ -22,6 +22,10 @@ export default {
       "/geobingo/socket.io": { target, ws: true },
       "/geobingo/config.js": target,
       "/api": target,
+      "/assets": target,
+      "/fonts": target,
     },
+    // The site's stylesheet and characters live outside this folder.
+    fs: { allow: ["../.."] },
   },
 };

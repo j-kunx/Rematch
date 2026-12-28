@@ -1,8 +1,16 @@
-import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Config } from "./config.ts";
 
-export type Session = { id: string; name: string; exp: number };
+/** A character as [colour, mouth, eyes, hair]. */
+export type Avatar = number[];
+export type Session = { id: string; name: string; avatar: Avatar; exp: number };
+
+/** How many of each there are. The drawings are in public/assets/character.js. */
+export const PARTS = [10, 12, 12, 14];
+export const cleanAvatar = (input: unknown): Avatar | undefined =>
+  Array.isArray(input) && input.length === PARTS.length &&
+  input.every((n, i) => Number.isInteger(n) && n >= 0 && n < PARTS[i]!) ? input : undefined;
 
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const INVITE_MS = 24 * 60 * 60 * 1000;
@@ -50,8 +58,8 @@ export class Sessions {
     return typeof input === "string" && safeEqual(input, this.#password);
   }
 
-  create(name: string, id: string = randomUUID()): Session {
-    return { id, name, exp: Date.now() + SESSION_MS };
+  create(name: string, avatar: Avatar = PARTS.map((n) => randomInt(n)), id: string = randomUUID()): Session {
+    return { id, name, avatar, exp: Date.now() + SESSION_MS };
   }
 
   /** `purpose` keeps an invite from being accepted as a login and the other way round. */
@@ -83,7 +91,9 @@ export class Sessions {
 
   read(req: IncomingMessage): Session | undefined {
     const token = parseCookies(req.headers.cookie).get(this.cookieName);
-    return this.#verify("session", token) as Session | undefined;
+    const session = this.#verify("session", token) as Session | undefined;
+    // Logins from before there were characters
+    return session && { ...session, avatar: cleanAvatar(session.avatar) ?? PARTS.map(() => 0) };
   }
 
   #cookie(value: string, maxAge: number): string {

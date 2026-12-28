@@ -50,8 +50,6 @@
   import LoadGoogleMaps, {
     loadGoogleMaps,
   } from "$lib/components/LoadGoogleMaps.svelte";
-  const browser = true;
-  import { onMount } from "svelte";
 
   export let mapOptions = {
     center: { lat: 0, lng: 0 },
@@ -77,26 +75,14 @@
       // Probably @googlemaps/js-api-loader
       console.log(reason);
     });
-
-  onMount(() => {
-    if (browser) {
-      // let elm = document.getElementById('map');
-      // // Do something with 'initialWidth'
-      // elm?.setAttribute('style', 'height:' + window.innerHeight + 'px;');
-      // elm?.setAttribute('style', 'width:' + window.innerWidth + 'px;');
-      // window.addEventListener('resize', function () {
-      // 	let elm = document.getElementById('map');
-      // 	// Do something with 'initialWidth'
-      // 	elm?.setAttribute('style', 'width:' + window.innerWidth + 'px;');
-      // 	elm?.setAttribute('style', 'height:' + window.innerHeight + 'px;');
-      // });
-    }
-  });
 </script>
 
 <LoadGoogleMaps />
-<div
-  class="absolute h-full w-full flex flex-col justify-stretch overflow-hidden"
->
-  <div id="map" class="w-full h-full" />
-</div>
+<div id="map"></div>
+
+<style>
+  #map {
+    position: absolute;
+    inset: 0;
+  }
+</style>

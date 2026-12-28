@@ -1,77 +1,84 @@
 <script context="module">
-  import { shortcut } from "$lib/js/shortcut.js";
   import Timer from "$lib/js/timer.js";
-  import { onDestroy } from "svelte";
   export const currentTimer = new Timer(() => {}, 15);
 </script>
 
 <script>
-  export let callback;
+  // Lets the host accept every vote after some seconds
+  import { onDestroy } from "svelte";
+  import MinusIcon from "@lucide/svelte/icons/minus";
+  import PauseIcon from "@lucide/svelte/icons/pause";
+  import PlayIcon from "@lucide/svelte/icons/play";
+  import PlusIcon from "@lucide/svelte/icons/plus";
+  import RotateIcon from "@lucide/svelte/icons/rotate-ccw";
+  import { shortcut } from "$lib/js/shortcut.js";
 
-  currentTimer.callback = callback;
+  export let callback;
+  $: currentTimer.callback = callback;
+
+  let holding;
+  const release = () => clearInterval(holding);
+  /** Keeps counting while the button is held down. */
+  const hold = (step) => {
+    release();
+    holding = setInterval(step, 100);
+  };
 
   currentTimer.init();
-
   onDestroy(() => {
-    console.log("timer destroyed");
+    release();
     currentTimer.destroy();
   });
-  let mouseInterval;
 </script>
 
-<div
-  class="hidden pointer-events-auto md:flex m-0"
-  on:mouseup={() => {
-    clearInterval(mouseInterval);
-    mouseInterval = undefined;
-  }}
->
-  <div>
-    <div
-      class="tooltip tooltip-bottom"
-      data-tip="will accept the voting in {$currentTimer.remaining}s  and go next (it will pause automatically if you use a movement button)"
-    >
-      <button
-        use:shortcut={{ code: "Enter" }}
-        on:click={() => currentTimer.startPause()}
-        class={$currentTimer.isRunning
-          ? "btn btn-xs btn-primary "
-          : "btn btn-xs btn-secondary"}
-        >{$currentTimer.isRunning ? "" : "enable"} auto accept voting in {$currentTimer.remaining}s
-        (enter)</button
-      >
-    </div>
-    <button
-      class="btn btn-xs btn-primary"
-      on:mousedown={() => {
-        mouseInterval = setInterval(() => {
-          currentTimer.plus();
-        }, 100);
-      }}
-      on:click={() => {
-        currentTimer.plus();
-      }}
-    >
-      +
-    </button>
-    <button
-      class="btn btn-xs btn-warning"
-      on:click={() => currentTimer.reset()}
-    >
-      reset
-    </button>
-    <button
-      class="btn btn-xs btn-primary"
-      on:mousedown={() => {
-        mouseInterval = setInterval(() => {
-          currentTimer.minus();
-        }, 100);
-      }}
-      on:click={() => {
-        currentTimer.minus();
-      }}
-    >
-      -
-    </button>
-  </div>
+<svelte:window on:pointerup={release} on:pointercancel={release} />
+
+<div role="group" aria-label="Accept votes automatically">
+  <button
+    class="run"
+    use:shortcut={{ code: "Enter" }}
+    aria-pressed={$currentTimer.isRunning}
+    title="Accepts the vote and goes on when the time is up. Going on yourself stops it."
+    on:click={() => currentTimer.startPause()}
+  >
+    {#if $currentTimer.isRunning}<PauseIcon />{:else}<PlayIcon />{/if}
+    <span>Accept votes after <b>{$currentTimer.remaining} s</b></span>
+    <kbd>Enter</kbd>
+  </button>
+  <button class="key" title="Less time" aria-label="Less time" on:pointerdown={() => hold(() => currentTimer.minus())} on:click={() => currentTimer.minus()}><MinusIcon /></button>
+  <button class="key" title="More time" aria-label="More time" on:pointerdown={() => hold(() => currentTimer.plus())} on:click={() => currentTimer.plus()}><PlusIcon /></button>
+  <button class="key" title="Start over" aria-label="Start over" on:click={() => currentTimer.reset()}><RotateIcon /></button>
 </div>
+
+<style>
+  div {
+    --key: transparent;
+    display: flex;
+    align-items: center;
+  }
+  .run {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    padding: 0 0.7rem;
+    border-radius: 9px;
+    background: var(--panel);
+  }
+  .run[aria-pressed="true"] {
+    background: var(--green);
+  }
+  .run :global(.lucide) {
+    width: 1rem;
+  }
+  b {
+    font-variant-numeric: tabular-nums;
+  }
+  .key {
+    min-width: 2.1rem;
+    height: 2.25rem;
+  }
+  .key :global(.lucide) {
+    width: 1.05rem;
+  }
+</style>

@@ -1,10 +1,4 @@
-export const REGION_KEYS = [
-  "city",
-  "continent",
-  "countryName",
-  "locality",
-  "principalSubdivision",
-] as const;
+export const REGION_KEYS = ["countryCode", "continentCode"] as const;
 export type RegionKey = (typeof REGION_KEYS)[number];
 export type Region = Record<RegionKey, string>;
 

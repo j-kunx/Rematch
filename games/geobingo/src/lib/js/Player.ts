@@ -1,8 +1,9 @@
-type PlayerState = { id: string; name: string; online: boolean };
+type PlayerState = { id: string; name: string; avatar: number[]; online: boolean };
 
 export class Player {
   id: string;
   name: string;
+  avatar: number[];
   online: boolean;
 
   constructor(state: PlayerState) {
@@ -12,6 +13,7 @@ export class Player {
   updateSelf(state: PlayerState) {
     this.id = state.id;
     this.name = state.name;
+    this.avatar = state.avatar;
     this.online = state.online;
   }
 }

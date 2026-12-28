@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Scribble on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/scribble.css" />
+    <script src="/assets/scribble-game.js" type="module"></script>
+  </head>
+  <body class="scribble">
+    <div class="top">
+      <div class="clock"><b id="clock" role="timer">0</b><span id="round"></span></div>
+      <div class="prompt">
+        <span id="prompt-label"></span>
+        <div id="word"></div>
+      </div>
+      <button class="key" type="button" id="sound"></button>
+    </div>
+
+    <ul class="players" id="players" aria-label="Players"></ul>
+
+    <main class="board" id="board">
+      <canvas id="canvas" width="800" height="600"></canvas>
+      <div id="cursor" hidden></div>
+      <div class="rate" id="rate" hidden>
+        <button class="key" type="button" id="like" title="I like it" aria-label="I like it"></button>
+        <button class="key" type="button" id="dislike" title="I don't like it" aria-label="I don't like it"></button>
+      </div>
+      <div class="overlay" id="overlay" aria-live="polite"></div>
+    </main>
+
+    <div class="toolbox" id="toolbox" hidden>
+      <button class="swatch" type="button" id="swatch" title="Swap colours (S)" aria-label="Swap colours"><span></span><span></span></button>
+      <div class="colors" id="colors" role="group" aria-label="Colour. Right-click picks the second one."></div>
+      <div class="set" id="sizes" role="group" aria-label="Brush size"></div>
+      <div class="set" id="tools" role="group" aria-label="Tools"></div>
+    </div>
+
+    <section class="chat" aria-label="Chat">
+      <ol id="chat" role="log"></ol>
+      <form id="guess" autocomplete="off">
+        <input id="text" type="text" maxlength="100" placeholder="Your guess" aria-label="Your guess" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
+        <span id="count" aria-hidden="true"></span>
+      </form>
+    </section>
+
+    <dialog id="player" aria-labelledby="player-name">
+      <form method="dialog">
+        <div class="portrait" id="player-face"></div>
+        <h2 id="player-name"></h2>
+        <button class="btn go" value="kick" id="player-kick">Remove from room</button>
+        <button class="btn go" value="votekick" id="player-vote">Vote to remove</button>
+        <button class="btn" value="mute" id="player-mute">Hide messages</button>
+        <button class="link" value="">Cancel</button>
+      </form>
+    </dialog>
+    <div class="notices"><p id="connection" role="status"></p><p id="error" role="alert"></p></div>
+  </body>
+</html>

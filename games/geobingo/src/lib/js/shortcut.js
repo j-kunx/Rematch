@@ -1,21 +1,15 @@
+/** Clicks the element when its key is pressed. */
 export const shortcut = (node, params) => {
-  let handler;
-  const removeHandler = () => window.removeEventListener("keydown", handler);
-  const setHandler = () => {
-    removeHandler();
-    if (!params) return;
-    handler = (e) => {
-      if (params.code !== e.code) return;
-      if (!params.default) {
-        e.preventDefault();
-      }
-      params.callback ? params.callback() : node.click();
-    };
-    window.addEventListener("keydown", handler);
+  const handler = (e) => {
+    if (params.code !== e.code) return;
+    // Leaves browser shortcuts like Ctrl+R alone, and keys that are meant for an open dialog.
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+    if (!params.default) e.preventDefault();
+    node.click();
   };
-  setHandler();
+  window.addEventListener("keydown", handler);
   return {
-    update: setHandler,
-    destroy: removeHandler,
+    update: (next) => (params = next),
+    destroy: () => window.removeEventListener("keydown", handler),
   };
 };

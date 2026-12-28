@@ -12,7 +12,6 @@
     "games/geobingo"
   ],
   "scripts": {
-    "setup": "node scripts/fetch-scribble.ts",
     "build": "npm run build -w games/geobingo",
     "dev": "node --env-file-if-exists=.env --watch server/src/main.ts",
     "start": "node --env-file-if-exists=.env server/src/main.ts",

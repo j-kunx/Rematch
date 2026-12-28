@@ -8,9 +8,8 @@ import { io, type Socket } from "socket.io-client";
 import { createApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
 import { Rooms } from "../src/rooms.ts";
-import { asciiName } from "../src/scribble.ts";
 import { safeNext } from "../src/security.ts";
-import { cleanName, Sessions } from "../src/session.ts";
+import { cleanName, PARTS, Sessions } from "../src/session.ts";
 
 const env = { SITE_PASSWORD: "correct horse", SESSION_SECRET: "s".repeat(32), GOOGLE_MAPS_API_KEY: "test-maps-key" };
 const config = { ...loadConfig(env), behindCloudflare: true };
@@ -19,15 +18,14 @@ let base = "";
 let ip = 0;
 
 before(async () => {
-  await app.scribble.start();
   app.server.listen(0, "127.0.0.1");
   await once(app.server, "listening");
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
 });
 after(() => {
-  app.scribble.stop();
   app.rooms.close();
   app.geobingo.close();
+  app.scribble.close();
   app.server.closeAllConnections();
   app.server.close();
 });
@@ -43,9 +41,9 @@ async function login(name: string): Promise<string> {
   assert.equal(res.status, 200);
   return res.headers.get("set-cookie")!.split(";")[0]!;
 }
-async function connect(cookie: string, origin = base): Promise<Socket> {
+async function connect(cookie: string, origin = base, game = "geobingo"): Promise<Socket> {
   const socket = io(base, {
-    path: "/geobingo/socket.io",
+    path: `/${game}/socket.io`,
     transports: ["websocket"],
     reconnection: false,
     forceNew: true,
@@ -59,8 +57,9 @@ async function connect(cookie: string, origin = base): Promise<Socket> {
 }
 type State = {
   code: string; you: string; host: string; game: string; language: string;
-  members: { id: string; name: string; avatar: number; online: boolean }[];
+  members: { id: string; name: string; avatar: number[]; online: boolean }[];
   playing: null | { game: string; url: string };
+  lobby: any;
 };
 /** Opens a room the way the room page does and remembers the newest state. */
 async function enter(cookie: string, code: string) {
@@ -112,7 +111,7 @@ test("the server refuses to start without a real password and secret", () => {
 });
 
 test("nothing but the login is reachable from outside", async () => {
-  for (const path of ["/geobingo/", "/geobingo/config.js", "/draw/", "/draw/v1/lobby", "/api/me", "/room/ABCD", "/api/rooms/ABCD", "/api/rooms/ABCD/events"]) {
+  for (const path of ["/geobingo/", "/geobingo/config.js", "/scribble/", "/api/me", "/room/ABCD", "/api/rooms/ABCD", "/api/rooms/ABCD/events"]) {
     const res = await fetch(base + path, { redirect: "manual" });
     assert.equal(res.status, 401, path);
     assert.ok(!(await res.text()).includes("test-maps-key"));
@@ -139,7 +138,7 @@ test("forged, altered, expired and old-password logins are rejected", async () =
   assert.equal(await status(cookie.slice(0, -2) + "xx"), 401);
   assert.equal(await status("rematch=e30.e30"), 401);
   const cookieFrom = (sessions: Sessions, exp: number) =>
-    sessions.cookieFor({ id: "x", name: "Ann", exp }).split(";")[0]!;
+    sessions.cookieFor({ id: "x", name: "Ann", avatar: [0, 0, 0, 0], exp }).split(";")[0]!;
   assert.equal(await status(cookieFrom(app.sessions, Date.now() - 1)), 401);
   const other = new Sessions({ ...config, sitePassword: "a new password" });
   assert.equal(await status(cookieFrom(other, Date.now() + 1000)), 401);
@@ -155,7 +154,6 @@ test("names and redirect targets are cleaned", () => {
   assert.equal(cleanName("  Jürgen\u202e \n B "), "Jürgen B");
   assert.equal(cleanName("x"), undefined);
   assert.equal(cleanName("x".repeat(25)), undefined);
-  assert.equal(asciiName('Jürgen "; x=1'), "Juergen  x=1");
   assert.equal(safeNext("/geobingo/?code=a"), "/geobingo/?code=a");
   for (const bad of ["//evil.example", "/\\evil.example", "https://evil.example", undefined]) assert.equal(safeNext(bad), "/");
 });
@@ -174,25 +172,24 @@ test("two players play a round, and only the host is in charge", async () => {
   assert.equal(await act(annCookie, code, "start"), 200);
   assert.equal((await annPage.when((s) => s.playing !== null)).playing?.url, "/geobingo/");
   const ann = await connect(annCookie);
-  const joined = until(ann, ([, game]) => game?.players?.filter((p: any) => p.online).length === 2);
   const bobPage = await enter(bobCookie, code); // Joins while the game is already open
   const bob = await connect(bobCookie);
-  const [me, game] = await joined;
-  const bobId = game.players.find((p: any) => p.name === "Bob").id;
+  const me = { id: annPage.state.you };
+  const bobId = bobPage.state.you;
 
   bob.emit("kick", me.id);
   bob.emit("makeHost", bobId);
-  bob.emit("startGame");
+  bob.emit("endGame");
   // Broken messages used to crash the server for everyone.
   for (const junk of [null, {}, [], -1, "x", { pano: null }]) {
     ann.emit("capture", junk, junk);
     ann.emit("removeCapture", junk, junk);
-    ann.emit("newRandomWords", junk);
     ann.emit("setCaptureIndex", junk);
   }
-  const started = until(bob, ([, g]) => g?.gamePhase === "ingame");
-  ann.emit("startGame");
-  assert.equal((await started)[1].host.name, "Ann");
+  assert.equal(await act(annCookie, code, "words", { op: "add" }), 400, "words are fixed during a round");
+  // Starting in the room starts the round, with nothing in between.
+  const [, game] = (await bob.emitWithAck("init")).playerAndGame;
+  assert.deepEqual([game.gamePhase, game.host.name], ["ingame", "Ann"]);
 
   const pano = { pano: { pano: "secret-place", pov: { heading: 0, pitch: 0, zoom: 1 } }, position: { lat: 1, long: 2 } };
   const seen = until(ann, ([, g]) => g?.captures?.length === 1);
@@ -208,6 +205,13 @@ test("two players play a round, and only the host is in charge", async () => {
   const scored = until(bob, ([, g]) => g?.gamePhase === "score");
   ann.emit("score");
   assert.equal((await scored)[1].score[bobId].points, 1);
+
+  const next = until(ann, ([, g]) => g?.gamePhase === "lobby");
+  ann.emit("nextRound");
+  await next;
+  const back = await bobPage.when((s) => s.playing === null);
+  assert.deepEqual(back.lobby.points, { [bobId]: 1 }, "the room is back in its lobby and knows the points");
+  assert.equal(await act(annCookie, code, "start"), 200);
 
   // Host changes inside the game count for the room, and the other way round.
   ann.emit("makeHost", bobId);
@@ -229,21 +233,18 @@ test("friends meet in a room, and only the host decides", async () => {
   const code = await createRoom(annCookie);
   const ann = await enter(annCookie, code);
   assert.equal(ann.state.language, "de");
-  assert.equal(await act(bobCookie, code, "avatar"), 403, "not in the room yet");
+  assert.equal(await act(bobCookie, code, "leave"), 403, "not in the room yet");
   const bob = await enter(bobCookie, code.toLowerCase());
-  const { members } = await ann.when((s) => s.members.length === 2);
-  assert.notEqual(members[0]!.avatar, members[1]!.avatar);
+  await ann.when((s) => s.members.length === 2);
 
-  for (const action of ["choose", "language", "start", "stop", "host", "kick"]) {
+  for (const action of ["choose", "language", "settings", "words", "start", "stop", "host", "kick"]) {
     assert.equal(await act(bobCookie, code, action, { game: "scribble", id: ann.state.you }), 403, action);
   }
   assert.equal(await act(annCookie, code, "choose", { game: "chess" }), 400);
   assert.equal(await act(annCookie, code, "kick", { id: ann.state.you }), 400);
   assert.equal(await act(annCookie, code, "choose", { game: "scribble" }), 200);
   await bob.when((s) => s.game === "scribble");
-  assert.equal(await act(bobCookie, code, "avatar"), 200);
-  await bob.when((s) => s.members[1]!.avatar !== members[1]!.avatar);
-  assert.equal((await post("/api/name", { name: "Bobby" }, { cookie: bobCookie })).status, 200);
+  assert.equal((await post("/api/me", { name: "Bobby" }, { cookie: bobCookie })).status, 200);
   await ann.when((s) => s.members.some((m) => m.name === "Bobby"));
 
   assert.equal(await act(annCookie, code, "leave"), 200);
@@ -252,22 +253,67 @@ test("friends meet in a room, and only the host decides", async () => {
 
   const second = await enter(bobCookie, await createRoom(bobCookie));
   assert.match(await new Promise<string>((r) => setTimeout(() => r(bob.gone), 50)), /another room/);
+  for (const page of [ann, bob, second]) page.close();
+});
 
-  // Characters come along to the next room, unless someone there has the same one.
-  const [cat, dan] = [await login("Cat"), await login("Dan")];
-  const third = await enter(cat, await createRoom(cat));
-  const fourth = await enter(dan, await createRoom(dan));
-  assert.equal(third.state.members[0]!.avatar, fourth.state.members[0]!.avatar);
-  const meeting = await enter(dan, third.state.code);
-  assert.equal(new Set(meeting.state.members.map((m) => m.avatar)).size, 2);
-  for (const page of [ann, bob, second, third, fourth, meeting]) page.close();
+test("the host sets up both games in the lobby", async () => {
+  const [annCookie, bobCookie] = [await login("Ann"), await login("Bob")];
+  const code = await createRoom(annCookie);
+  const ann = await enter(annCookie, code);
+  const bob = await enter(bobCookie, code);
+  const words = () => ann.state.lobby.words as { id: string; text: string }[];
+  const kept = words()[0]!;
+  assert.equal(words().length, 5);
+
+  assert.equal(await act(annCookie, code, "settings", { minutes: 25, anonVoting: true }), 200);
+  assert.equal(await act(annCookie, code, "words", { op: "add", text: "Döner; Uncle Bob" }), 200);
+  assert.equal(await act(annCookie, code, "words", { op: "shuffle", keep: [kept.id] }), 200);
+  await bob.when((s) => s.lobby.minutes === 25 && s.lobby.anonVoting && s.lobby.words.length === 7);
+  assert.deepEqual(words()[0], kept);
+  assert.equal(await act(annCookie, code, "words", { op: "edit", id: kept.id, text: "Blimp" }), 200);
+  await bob.when((s) => s.lobby.words[0].text === "Blimp");
+  for (const body of [{ minutes: 0 }, { minutes: 61 }, { host: "x" }, { restriction: { key: "countryCode", val: "DE" } }]) {
+    assert.equal(await act(annCookie, code, "settings", body), 400, JSON.stringify(body));
+  }
+  assert.equal(await act(annCookie, code, "words", { op: "edit", id: kept.id, text: " " }), 400);
+  for (const { id } of [...words()]) await act(annCookie, code, "words", { op: "remove", id });
+  assert.equal(await act(annCookie, code, "start"), 400, "nothing to look for");
+
+  assert.equal(await act(annCookie, code, "choose", { game: "scribble" }), 200);
+  assert.equal(await act(annCookie, code, "settings", { seconds: 90, mode: "hidden", ownWords: "Döner; Beamer\ndöner" }), 200);
+  assert.equal(await act(annCookie, code, "settings", { seconds: 59 }), 400);
+  await ann.when((s) => s.lobby.ownWords === "Döner, Beamer");
+  const guest = await bob.when((s) => s.lobby.seconds === 90 && s.lobby.ownWordCount === 2);
+  assert.ok(!JSON.stringify(guest).includes("Beamer"), "guests cannot read the words in advance");
+  for (const page of [ann, bob]) page.close();
+});
+
+test("a character comes along from signing in to every room", async () => {
+  const { PARTS: drawn } = await import(new URL("../public/assets/character.js", import.meta.url).href);
+  assert.deepEqual(PARTS, drawn, "the server knows every drawn part");
+
+  const res = await post("/api/login", { name: "Cat", password: env.SITE_PASSWORD, avatar: [3, 1, 4, 11] });
+  const first = res.headers.getSetCookie()[0]!.split(";")[0]!;
+  const cat = await enter(first, await createRoom(first));
+  assert.deepEqual(cat.state.members[0]!.avatar, [3, 1, 4, 11]);
+
+  const changed = await post("/api/me", { avatar: [0, 9, 2, 5] }, { cookie: first });
+  await cat.when((s) => String(s.members[0]!.avatar) === "0,9,2,5" && s.members[0]!.name === "Cat");
+  const cookie = changed.headers.getSetCookie()[0]!.split(";")[0]!;
+  const next = await enter(cookie, await createRoom(cookie));
+  assert.deepEqual(next.state.members[0]!.avatar, [0, 9, 2, 5]);
+
+  for (const avatar of [[10, 0, 0, 0], [0, 0, 0], [0, 0, 0, -1], [0.5, 0, 0, 0], "0,0,0,0", null]) {
+    assert.equal((await post("/api/me", { avatar }, { cookie })).status, 400, JSON.stringify(avatar));
+  }
+  for (const page of [cat, next]) page.close();
 });
 
 test("someone who drops out is removed after a while, and a returning host is host again", async () => {
   const log: string[] = [];
-  const rooms = new Rooms({ joined() {}, left: (_r, id) => log.push(id), hostChanged() {}, closed() {} }, 30);
+  const rooms = new Rooms({ joined() {}, left: (_r, id) => log.push(id), hostChanged() {}, closed() {}, created() {}, lobby: () => undefined }, 30);
   const stream = () => Object.assign(new PassThrough(), { writeHead() {} }).resume() as unknown as ServerResponse;
-  const [ann, bob] = [{ id: "a", name: "Ann" }, { id: "b", name: "Bob" }];
+  const [ann, bob] = [{ id: "a", name: "Ann", avatar: [0, 0, 0, 0] }, { id: "b", name: "Bob", avatar: [1, 1, 1, 1] }];
   const room = rooms.create(ann, "en")!;
   const first = stream();
   rooms.connect(room, ann, first);
@@ -291,68 +337,47 @@ test("room pages lead to the room or explain what is wrong, and only this site m
   const game = await open("/geobingo/");
   assert.equal(game.headers.get("x-frame-options"), "SAMEORIGIN");
   assert.match(game.headers.get("content-security-policy")!, /frame-ancestors 'self'/);
-  for (const font of ["bagel", "brush", "schibsted"]) assert.equal((await open(`/fonts/${font}.woff2`)).status, 200);
+  for (const font of ["bagel", "schibsted"]) assert.equal((await open(`/fonts/${font}.woff2`)).status, 200);
 });
 
 test("a new nickname reaches a running game", async () => {
   const cookie = await login("Ann");
   const socket = await connect(cookie);
   const renamed = until(socket, ([me]) => me.name === "Anna");
-  assert.equal((await post("/api/name", { name: "Anna" }, { cookie })).status, 200);
+  assert.equal((await post("/api/me", { name: "Anna" }, { cookie })).status, 200);
   await renamed;
   socket.close();
 });
 
-test("Scribble.rs works through the hub with the hub's nickname", async (t) => {
-  if (!app.scribble.available) return t.skip("run `npm run setup` first");
-  const cookie = await login("Jürgen");
-  const code = await createRoom(cookie);
-  const room = await enter(cookie, code);
-  assert.equal(await act(cookie, code, "choose", { game: "scribble" }), 200);
-  let created = await post(`/api/rooms/${code}/start`, {}, { cookie });
-  for (let i = 0; created.status === 503 && i < 30; i++) {
-    await new Promise((r) => setTimeout(r, 200));
-    created = await post(`/api/rooms/${code}/start`, {}, { cookie });
-  }
-  assert.equal(created.status, 200, await created.clone().text());
-  const lobbyId = /lobby-id=([^;]+)/.exec(created.headers.getSetCookie().join())?.[1];
-  assert.ok(lobbyId);
-  const jar = [cookie, ...created.headers.getSetCookie().map((c) => c.split(";")[0])].join("; ");
-  assert.ok(!jar.replace(cookie, "").includes("rematch"));
-  const { playing } = await room.when((s) => s.playing !== null);
-  assert.equal(playing?.url, `/draw/lobby/${lobbyId}`);
-  const page = await fetch(base + playing!.url, { headers: { cookie: jar, "user-agent": "Mozilla/5.0 Chrome/140" } });
-  assert.equal(page.status, 200);
-  assert.match(await page.text(), /\/draw\/resources\//);
-  room.close();
-  // Games only start from a room.
-  for (const path of ["/draw/v1/lobby", "/draw/lobby", "/draw/lobby/"]) {
-    assert.equal((await fetch(base + path, { method: "POST", headers: { cookie, origin: base } })).status, 404, path);
-  }
+test("Scribble starts from its room, and its page and connection are protected", async () => {
+  const [annCookie, bobCookie] = [await login("Ann"), await login("Bob")];
+  const code = await createRoom(annCookie);
+  const ann = await enter(annCookie, code);
+  await act(annCookie, code, "choose", { game: "scribble" });
+  assert.equal(await act(annCookie, code, "start"), 400, "nobody to guess");
+  const bob = await enter(bobCookie, code);
+  assert.equal(await act(annCookie, code, "start"), 200);
+  assert.deepEqual((await bob.when((s) => s.playing !== null)).playing, { game: "scribble", url: "/scribble/" });
+  assert.equal(await act(annCookie, code, "settings", { rounds: 2 }), 400, "settings are fixed during a game");
+  assert.equal(await act(annCookie, code, "stop"), 200);
+  await bob.when((s) => s.playing === null);
+  for (const page of [ann, bob]) page.close();
 
-  const upgrade = (headers: Record<string, string>) =>
-    new Promise<{ status: number; data: string }>((resolve, reject) => {
-      const req = http.request(`${base}/draw/v1/lobby/${lobbyId}/ws`, {
-        headers: {
-          connection: "Upgrade", upgrade: "websocket", "sec-websocket-version": "13",
-          "sec-websocket-key": Buffer.from("0123456789abcdef").toString("base64"), ...headers,
-        },
-      });
-      req.on("error", reject);
-      req.on("response", (res) => { res.resume(); resolve({ status: res.statusCode!, data: "" }); });
-      req.on("upgrade", (res, socket, head) => {
-        let data = head.toString();
-        socket.on("data", (chunk) => {
-          data += chunk;
-          if (data.includes("Juergen")) { socket.destroy(); resolve({ status: res.statusCode!, data }); }
-        });
-        setTimeout(() => { socket.destroy(); resolve({ status: res.statusCode!, data }); }, 2000).unref();
-      });
-      req.end();
-    });
-  assert.equal((await upgrade({ cookie: jar, origin: "https://evil.example" })).status, 403);
-  assert.equal((await upgrade({ origin: base })).status, 403);
-  const ok = await upgrade({ cookie: jar, origin: base });
-  assert.equal(ok.status, 101);
-  assert.match(ok.data, /Juergen/);
+  const page = await fetch(`${base}/scribble/`, { headers: { cookie: annCookie } });
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN");
+  assert.match(page.headers.get("content-security-policy")!, /script-src 'self'.*frame-ancestors 'self'/);
+  assert.match(await (await fetch(`${base}/assets/socket.io.js`)).text(), /export\{/);
+
+  await assert.rejects(connect("rematch=nope", base, "scribble"));
+  await assert.rejects(connect(annCookie, "https://evil.example", "scribble"));
+  (await connect(annCookie, base, "scribble")).close();
+  const upgrade = await new Promise<number>((resolve, reject) => {
+    const headers = {
+      cookie: annCookie, origin: base, connection: "Upgrade", upgrade: "websocket",
+      "sec-websocket-version": "13", "sec-websocket-key": Buffer.from("0123456789abcdef").toString("base64"),
+    };
+    http.get(`${base}/elsewhere/ws`, { headers }, (res) => resolve(res.resume().statusCode!)).on("error", reject);
+  });
+  assert.equal(upgrade, 403);
 });

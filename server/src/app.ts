@@ -5,17 +5,17 @@ import { fileURLToPath } from "node:url";
 import type { Config } from "./config.ts";
 import { attachGeoBingo } from "./geobingo/index.ts";
 import { LANGUAGES } from "./geobingo/words.ts";
-import { GAMES, Rooms, type Room } from "./rooms.ts";
-import { Scribble } from "./scribble.ts";
+import { GAMES, Rooms, type GameId, type Room } from "./rooms.ts";
+import { attachScribble } from "./scribble/index.ts";
+import { changeScribble, splitWords } from "./scribble/settings.ts";
 import { isSameOrigin, RateLimiter, safeNext } from "./security.ts";
-import { cleanName, Sessions, type Session } from "./session.ts";
+import { cleanAvatar, cleanName, Sessions, type Session } from "./session.ts";
 
 const root = path.join(import.meta.dirname, "../..");
 const publicDir = path.join(root, "server/public");
 const geobingoDir = path.join(root, "games/geobingo/build");
 const fonts: Record<string, string> = {
   bagel: "@fontsource/bagel-fat-one/files/bagel-fat-one-latin-400-normal.woff2",
-  brush: "@fontsource/caveat-brush/files/caveat-brush-latin-400-normal.woff2",
   schibsted: "@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2",
 };
 
@@ -40,27 +40,63 @@ export function createApp(config: Config) {
   const app = express();
   const server = http.createServer(app);
   const sessions = new Sessions(config);
-  const scribble = new Scribble();
-  const geobingo = attachGeoBingo(server, config, sessions, {
-    makeHost: (code, id) => withRoom(code, (room) => rooms.makeHost(room, id)),
-    kick: (code, id) => withRoom(code, (room) => kick(room, id)),
-  });
-  const rooms = new Rooms({
-    joined(room, person) {
-      if (room.playing?.game === "geobingo") geobingo.join(room.code, person);
+  const gameEvents = (game: GameId) => ({
+    kick(code: string, id: string): boolean {
+      const room = rooms.get(code);
+      return room !== undefined && kick(room, id);
     },
-    left: (room, id) => geobingo.leave(room.code, id),
-    hostChanged: (room) => geobingo.setHost(room.code, room.host),
-    closed: (room) => geobingo.closeRoom(room.code),
+    ended(code: string): void {
+      const room = rooms.get(code);
+      if (room?.playing?.game !== game) return;
+      room.playing = null;
+      rooms.update(room);
+    },
   });
-  const withRoom = (code: string, action: (room: Room) => unknown) => {
-    const room = rooms.get(code);
-    if (room) action(room);
-  };
+  const geobingo = attachGeoBingo(server, config, sessions, {
+    ...gameEvents("geobingo"),
+    makeHost(code, id) {
+      const room = rooms.get(code);
+      if (room) rooms.makeHost(room, id);
+    },
+  });
+  const scribble = attachScribble(server, sessions, gameEvents("scribble"));
+  const games = { geobingo, scribble };
+  const rooms = new Rooms({
+    created: (room, host) => geobingo.open(room.code, host, room.language),
+    joined(room, person) {
+      if (room.playing) games[room.playing.game].join(room.code, person);
+    },
+    left(room, id) {
+      for (const game of Object.values(games)) {
+        game.leave(room.code, id);
+        if (!room.members.size) game.stop(room.code);
+      }
+    },
+    hostChanged(room) {
+      for (const game of Object.values(games)) game.setHost(room.code, room.host);
+    },
+    closed(room) {
+      for (const game of Object.values(games)) game.closeRoom(room.code);
+    },
+    lobby(room, isHost) {
+      if (room.game === "geobingo") return geobingo.lobby(room.code);
+      const { ownWords, ...settings } = room.scribble;
+      // Reading the words in advance would spoil the guessing.
+      return {
+        ...settings,
+        ownWordCount: splitWords(ownWords).length,
+        points: scribble.points(room.code),
+        ...(isHost && { ownWords }),
+      };
+    },
+  });
   const kick = (room: Room, id: string) => {
-    const done = rooms.kick(room, id);
-    if (done) geobingo.kick(room.code, id);
-    return done;
+    if (id === room.host || !room.members.has(id)) return false;
+    // Before the player leaves the room, or Scribble's chat would say they left by themselves.
+    scribble.kick(room.code, id);
+    rooms.kick(room, id);
+    geobingo.kick(room.code, id);
+    return true;
   };
   const loginLimiter = new RateLimiter(10, 15 * 60 * 1000);
 
@@ -102,7 +138,7 @@ export function createApp(config: Config) {
     res.setHeader("Content-Security-Policy", HUB_CSP);
     next();
   };
-  const json = express.json({ limit: "4kb" });
+  const json = express.json({ limit: "100kb" }); // Room for a long list of own words
   const api = express.Router();
   api.use(requireSameOrigin, json, (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
@@ -111,8 +147,9 @@ export function createApp(config: Config) {
 
   const me = (session: Session) => ({
     name: session.name,
+    avatar: session.avatar,
     sourceUrl: config.sourceUrl,
-    games: { geobingo: true, scribble: scribble.available },
+    regions: Boolean(config.regionKey),
   });
 
   api.post("/login", (req, res) => {
@@ -120,7 +157,7 @@ export function createApp(config: Config) {
     if (!loginLimiter.hit(ip)) {
       return void res.status(429).json({ error: "Too many attempts. Try again in 15 minutes." });
     }
-    const { password, invite, next } = req.body ?? {};
+    const { password, invite, next, avatar } = req.body ?? {};
     if (!sessions.checkInvite(invite) && !sessions.checkPassword(password)) {
       const error = invite && !password
         ? "This invite has expired. Enter the password instead."
@@ -130,24 +167,30 @@ export function createApp(config: Config) {
     const name = cleanName(req.body?.name);
     if (!name) return void res.status(400).json({ error: "Pick a nickname with 2 to 24 characters." });
     loginLimiter.reset(ip);
-    res.setHeader("Set-Cookie", sessions.cookieFor(sessions.create(name)));
+    res.setHeader("Set-Cookie", sessions.cookieFor(sessions.create(name, cleanAvatar(avatar))));
     res.json({ next: safeNext(next) });
   });
   api.use(requireSession);
   api.get("/me", (_req, res) => void res.json(me(sessionOf(res))));
-  api.post("/name", (req, res) => {
-    const name = cleanName(req.body?.name);
+  /** Changes the nickname, the character or both. */
+  api.post("/me", (req, res) => {
+    const old = sessionOf(res);
+    const { name: newName = old.name, avatar: newAvatar = old.avatar } = req.body ?? {};
+    const name = cleanName(newName);
+    const avatar = cleanAvatar(newAvatar);
+    if (!avatar) return void res.status(400).json({ error: "This character does not exist." });
     if (!name) return void res.status(400).json({ error: "Pick a nickname with 2 to 24 characters." });
-    const session = sessions.create(name, sessionOf(res).id);
+    const session = sessions.create(name, avatar, old.id);
     res.setHeader("Set-Cookie", sessions.cookieFor(session));
     geobingo.rename(session.id, name);
-    rooms.rename(session.id, name);
+    scribble.update(session);
+    rooms.updatePerson(session);
     res.json(me(session));
   });
   api.post("/invite", (_req, res) => void res.json({ invite: sessions.createInvite() }));
   api.post("/logout", (_req, res) => {
     rooms.leaveAll(sessionOf(res).id);
-    geobingo.disconnect(sessionOf(res).id);
+    for (const game of Object.values(games)) game.disconnect(sessionOf(res).id);
     res.setHeader("Set-Cookie", sessions.clearCookie());
     res.json({});
   });
@@ -177,10 +220,6 @@ export function createApp(config: Config) {
     rooms.leave(roomOf(res), sessionOf(res).id);
     res.json({});
   });
-  roomApi.post("/avatar", (_req, res) => {
-    rooms.nextAvatar(roomOf(res), sessionOf(res).id);
-    res.json({});
-  });
   roomApi.use((_req, res, next) => {
     if (roomOf(res).host === sessionOf(res).id) return next();
     res.status(403).json({ error: "Only the host can do this." });
@@ -205,32 +244,25 @@ export function createApp(config: Config) {
     room.language = lang;
     geobingo.setLanguage(room.code, lang);
   });
-  hostAction("stop", (room) => void (room.playing = null));
+  hostAction("settings", (room, body) => {
+    if (room.playing) return "End the current game first.";
+    return room.game === "geobingo" ? geobingo.change(room.code, body) : changeScribble(room.scribble, body);
+  });
+  hostAction("words", (room, body) => (room.playing ? "End the current game first." : geobingo.words(room.code, body)));
+  hostAction("stop", (room) => {
+    if (room.playing) games[room.playing.game].stop(room.code);
+    room.playing = null;
+  });
   hostAction("host", (room, { id }) => (rooms.makeHost(room, String(id)) ? undefined : "This player is not in the room."));
   hostAction("kick", (room, { id }) => (kick(room, String(id)) ? undefined : "This player cannot be removed."));
-  roomApi.post("/start", async (_req, res) => {
-    const room = roomOf(res);
-    const host = sessionOf(res);
-    if (room.playing) return void res.json({});
-    if (room.game === "geobingo") {
-      geobingo.open(room.code, host, room.language);
-      for (const member of room.members.values()) geobingo.join(room.code, member);
-      geobingo.setHost(room.code, room.host);
-      room.playing = { game: "geobingo", url: "/geobingo/" };
-    } else {
-      if (!scribble.available) return void res.status(503).json({ error: "Scribble is not installed on this server." });
-      try {
-        const { url, cookies } = await scribble.createLobby(host, room.language);
-        if (room.playing) return void res.json({}); // Two quick clicks
-        for (const cookie of cookies) res.append("Set-Cookie", cookie);
-        room.playing = { game: "scribble", url };
-      } catch (e) {
-        console.error(e);
-        return void res.status(503).json({ error: "Scribble is not ready yet. Try again in a few seconds." });
-      }
-    }
-    res.json({});
-    rooms.update(room);
+  hostAction("start", (room) => {
+    if (room.playing) return;
+    const people = [...room.members.values()];
+    const error = room.game === "geobingo"
+      ? geobingo.start(room.code, people, room.host)
+      : scribble.start(room.code, people, room.host, room.language, room.scribble);
+    if (!error) room.playing = { game: room.game, url: `/${room.game}/` };
+    return error;
   });
   app.use("/api", api);
 
@@ -238,6 +270,8 @@ export function createApp(config: Config) {
     res.setHeader("Cache-Control", "no-store");
     res.sendFile(path.join(publicDir, sessions.read(req) ? "home.html" : "login.html"));
   });
+  const socketIo = fileURLToPath(new URL("client-dist/socket.io.esm.min.js", import.meta.resolve("socket.io/package.json")));
+  app.get("/assets/socket.io.js", (_req, res) => res.sendFile(socketIo));
   app.use("/assets", hub, express.static(path.join(publicDir, "assets")));
   app.get("/room/:code", hub, requireSession, (req, res) => {
     const room = rooms.get(req.params.code);
@@ -250,7 +284,7 @@ export function createApp(config: Config) {
     app.get(`/fonts/${name}.woff2`, (_req, res) => res.sendFile(target, { maxAge: "30d" }));
   }
   // Games run in a frame on the room page, which is part of this site.
-  app.use(["/geobingo", "/draw"], (_req, res, next) => {
+  app.use(["/geobingo", "/scribble"], (_req, res, next) => {
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
     next();
   });
@@ -275,14 +309,11 @@ export function createApp(config: Config) {
   geo.use(express.static(geobingoDir, { cacheControl: false, setHeaders: (res) => res.setHeader("Cache-Control", "private, no-cache") }));
   app.use("/geobingo", geo);
 
-  // --- Scribble.rs ---
-  app.use("/draw", requireSession, requireSameOrigin, (req, res) => {
-    if (!scribble.available) return void res.status(503).send("The drawing game is not installed.");
-    // Games are opened by rooms, so Scribble's own start page and lobby list stay closed.
-    if (req.path === "/") return void res.type("html").send("<!DOCTYPE html><title>Scribble</title><p>You are not in a drawing game.</p>");
-    if (/^\/(lobby|v1\/(lobby|stats|metrics))\/*$/.test(req.path) && req.method !== "PATCH") return void res.status(404).send("Page not found.");
-    req.url = req.originalUrl;
-    scribble.handle(req, res, sessionOf(res), sessions.cookieName);
+  // --- Scribble ---
+  app.get("/scribble/", requireSession, (_req, res) => {
+    res.setHeader("Content-Security-Policy", HUB_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
+    res.setHeader("Cache-Control", "no-store");
+    res.sendFile(path.join(publicDir, "scribble.html"));
   });
 
   app.use((_req, res) => void res.status(404).send("Page not found."));
@@ -293,14 +324,11 @@ export function createApp(config: Config) {
     res.status(status).json({ error: status === 500 ? "Something broke on the server." : "Invalid request." });
   });
 
-  server.on("upgrade", (req, socket, head) => {
+  server.on("upgrade", (req, socket) => {
     const { pathname } = new URL(req.url ?? "/", "http://site.invalid");
-    if (pathname.startsWith("/geobingo/socket.io/")) return; // Socket.IO checks this itself
-    const session = sessions.read(req);
-    if (!session || !isSameOrigin(req) || !pathname.startsWith("/draw/") || !scribble.available) {
-      return void socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-    }
-    scribble.handleUpgrade(req, socket, head, session, sessions.cookieName);
+    // Socket.IO checks its own connections.
+    if (GAMES.some((game) => pathname.startsWith(`/${game}/socket.io/`))) return;
+    socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
   });
 
   return { server, scribble, geobingo, rooms, sessions };

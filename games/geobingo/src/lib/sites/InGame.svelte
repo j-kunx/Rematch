@@ -1,11 +1,10 @@
 <script>
-  import CaptureMenu from "$lib/components/CaptureMenu.svelte";
-  import ExitStreetView from "$lib/components/ExitStreetView.svelte";
+  import BackToMap from "$lib/components/BackToMap.svelte";
   import Map, { map } from "$lib/components/Map.svelte";
-  import ScoreInGame from "$lib/components/ScoreInGame.svelte";
-  import StreetViewButton from "$lib/components/StreetViewButton.svelte";
+  import MapButtons from "$lib/components/MapButtons.svelte";
+  import Progress from "$lib/components/Progress.svelte";
   import Toast from "$lib/components/Toast.svelte";
-  import TopCenter from "$lib/components/TopCenter.svelte";
+  import WordTicket from "$lib/components/WordTicket.svelte";
   import { mount, onMount } from "svelte";
 
   import { api } from "$lib/js/api";
@@ -60,7 +59,8 @@
       }
       if (click || $api.game.currentPhase.onlyOfficialCoverage) {
         const infowindow = new google.maps.InfoWindow({
-          content: "press space for street view",
+          content: "Press space to look around here",
+          headerDisabled: true,
         });
         let marker = new google.maps.Marker({});
         infowindow.open({
@@ -96,27 +96,27 @@
         });
       }
 
-      let ExitStreetViewElement = document.createElement("div");
-      let EnterStreetViewElement = document.createElement("div");
+      let BackToMapElement = document.createElement("div");
+      let MapButtonsElement = document.createElement("div");
 
-      mount(StreetViewButton, {
-        target: EnterStreetViewElement,
+      mount(MapButtons, {
+        target: MapButtonsElement,
         props: {
           onlyOfficialCoverage: $api.game.currentPhase.onlyOfficialCoverage,
         },
       });
-      mount(ExitStreetView, {
-        target: ExitStreetViewElement,
+      mount(BackToMap, {
+        target: BackToMapElement,
         props: {},
       });
       let streetView = $map.sv;
 
       streetView.controls[google.maps.ControlPosition.BOTTOM_CENTER].push(
-        ExitStreetViewElement
+        BackToMapElement
       );
 
       $map.map.controls[google.maps.ControlPosition.BOTTOM_CENTER].push(
-        EnterStreetViewElement
+        MapButtonsElement
       );
       $map.map.setOptions(mapOptions);
       if (navigator?.userAgentData?.mobile && document.fullscreenEnabled) {
@@ -128,25 +128,20 @@
   });
 </script>
 
-<div id="full" class="select-none max-h-full h-full">
-  <div class="pointer-events-none hidden md:block absolute z-10">
-    <img
-      class="w-48 m-2 rounded-2m opacity-90 back shadow-2xl"
-      src="cover.png"
-      alt=""
-    />
-  </div>
-  {#if fullscreenButton}
-    <div class="absolute z-10 right-0">
-      <button on:click={fullscreen} class="btn m-2">fullscreen</button>
-    </div>
-  {/if}
+<div id="full">
+  <Map {mapOptions} />
   {#if !hidePlayers}
-    <ScoreInGame />
+    <Progress />
   {/if}
-  <CaptureMenu />
-  <TopCenter />
+  <WordTicket onFullscreen={fullscreenButton ? fullscreen : undefined} />
   <!-- inside #full, so it is also visible in fullscreen -->
   <Toast />
-  <Map {mapOptions} />
 </div>
+
+<style>
+  #full {
+    position: relative;
+    height: 100dvh;
+    overflow: hidden;
+  }
+</style>
