@@ -1,0 +1,56 @@
+/* Lobby of Stadt Land Fluss: categories and letters to switch on and off */
+.slf-shelves {
+  display: grid;
+  gap: 1rem;
+}
+.slf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.slf-chips button,
+.slf-chips li {
+  padding: 0.35rem 0.75rem;
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--soft);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.slf-chips li,
+.slf-chips [aria-pressed="true"],
+.slf-letters [aria-pressed="true"] {
+  background: #1b7a8c;
+  color: #fff;
+}
+.slf-chips button:not([aria-pressed="true"], :disabled):hover {
+  color: var(--ink);
+}
+.slf-chips button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.slf-add {
+  max-width: 26rem;
+  margin-top: 1rem;
+}
+.slf-letters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+  gap: 0.4rem;
+}
+.slf-letters button {
+  height: 2.6rem;
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--soft);
+  font-weight: 700;
+}
+.slf-letters button:disabled {
+  cursor: default;
+}
+@media (max-width: 860px) {
+  .slf-chips button {
+    min-height: 2.75rem;
+  }
+}

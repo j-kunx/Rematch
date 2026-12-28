@@ -8,13 +8,14 @@ import { io, type Socket } from "socket.io-client";
 import { createApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
 import { countryAreas, countryAt, countryMap } from "../src/geobingo/countries.ts";
+import { MODULE_IDS } from "../src/modules.ts";
 import { Rooms } from "../src/rooms.ts";
 import { safeNext } from "../src/security.ts";
 import { cleanName, PARTS, Sessions } from "../src/session.ts";
 
 const env = { SITE_PASSWORD: "correct horse", SESSION_SECRET: "s".repeat(32), GOOGLE_MAPS_API_KEY: "test-maps-key" };
 const config = { ...loadConfig(env), behindCloudflare: true };
-/** Beat Guessr's music, without asking anyone on the internet. */
+/** Beat Guess's music, without asking anyone on the internet. */
 const app = createApp(config, async () => ({ audio: { type: "audio/mpeg", body: Buffer.from("music") }, link: "https://www.deezer.com/track/1" }));
 let base = "";
 let ip = 0;
@@ -28,13 +29,14 @@ after(() => {
   app.rooms.close();
   app.geobingo.close();
   app.scribble.close();
-  app.beatguessr.close();
+  app.beatguess.close();
   app.fuse.close();
   app.wordhints.close();
   app.luegen.close();
   app.poker.close();
   app.golf.close();
   app.geoduel.close();
+  for (const game of Object.values(app.more)) game.close();
   app.server.closeAllConnections();
   app.server.close();
 });
@@ -120,7 +122,7 @@ test("the server refuses to start without a real password and secret", () => {
 });
 
 test("nothing but the login is reachable from outside", async () => {
-  for (const path of ["/geobingo/", "/geobingo/config.js", "/scribble/", "/beatguessr/", "/beatguessr/media/abc", "/wordhints/", "/fuse/", "/golf/", "/geoduel/", "/luegen/", "/poker/", "/api/me", "/room/ABCD", "/api/rooms/ABCD", "/api/rooms/ABCD/events"]) {
+  for (const path of ["/geobingo/", "/geobingo/config.js", "/scribble/", "/beatguess/", "/beatguess/media/abc", "/wordhints/", "/fuse/", "/golf/", "/geoduel/", "/luegen/", "/poker/", ...MODULE_IDS.map((id) => `/${id}/`), "/api/me", "/room/ABCD", "/api/rooms/ABCD", "/api/rooms/ABCD/events"]) {
     const res = await fetch(base + path, { redirect: "manual" });
     assert.equal(res.status, 401, path);
     assert.ok(!(await res.text()).includes("test-maps-key"));
@@ -588,18 +590,18 @@ test("Word Hints runs from the lobby to the first dig, in German", async () => {
   for (const open of [ann, bob]) open.close();
 });
 
-test("Beat Guessr runs from the lobby to a clip that only players can fetch", async () => {
+test("Beat Guess runs from the lobby to a clip that only players can fetch", async () => {
   const cookies = [await login("Ann"), await login("Bob")];
   const code = await createRoom(cookies[0]!);
   const ann = await enter(cookies[0]!, code);
-  assert.equal(await act(cookies[0]!, code, "choose", { game: "beatguessr" }), 200);
+  assert.equal(await act(cookies[0]!, code, "choose", { game: "beatguess" }), 200);
   assert.equal(await act(cookies[0]!, code, "settings", { packs: ["german"] }), 200);
   assert.equal(await act(cookies[0]!, code, "settings", { packs: [] }), 400);
   assert.equal(await act(cookies[0]!, code, "start"), 400, "nobody to play against");
   const bob = await enter(cookies[1]!, code);
   assert.deepEqual((await bob.when((s) => s.lobby.packs)).lobby.packs, ["german"]);
-  await assert.rejects(connect("rematch=nope", base, "beatguessr"));
-  const socket = await connect(cookies[1]!, base, "beatguessr");
+  await assert.rejects(connect("rematch=nope", base, "beatguess"));
+  const socket = await connect(cookies[1]!, base, "beatguess");
   let state: any;
   const lines: any[] = [];
   socket.on("state", (next) => (state = next));
@@ -617,7 +619,7 @@ test("Beat Guessr runs from the lobby to a clip that only players can fetch", as
   assert.deepEqual(lines.map((line) => line.text), ["hello"]);
   assert.equal(await act(cookies[0]!, code, "stop"), 200);
   assert.equal((await fetch(base + state.audio, { headers: { cookie: cookies[1]! } })).status, 404, "clips are gone after the game");
-  const page = await fetch(`${base}/beatguessr/`, { headers: { cookie: cookies[0]! } });
+  const page = await fetch(`${base}/beatguess/`, { headers: { cookie: cookies[0]! } });
   assert.equal(page.status, 200);
   assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN");
   socket.close();

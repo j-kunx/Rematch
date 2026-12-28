@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Blast on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/blast.css" />
+    <script src="/assets/blast-game.js" type="module"></script>
+  </head>
+  <body class="blast">
+    <button class="key" type="button" id="sound"></button>
+    <div id="bar">
+      <b id="clock" role="timer" aria-label="Time until the walls close in"></b>
+      <ul id="people" aria-label="Players"></ul>
+    </div>
+    <main id="field">
+      <canvas id="view" role="img" aria-label="The arena"></canvas>
+      <div id="banner" aria-live="polite" hidden></div>
+    </main>
+    <div id="mine">
+      <ul id="gear" aria-label="What you have"></ul>
+      <p id="note"></p>
+      <p id="news" role="status"></p>
+    </div>
+    <div id="pad" aria-hidden="true"><div id="knob"></div></div>
+    <div id="buttons">
+      <button class="key" type="button" id="action" aria-label="Action"></button>
+      <button class="key" type="button" id="bomb" aria-label="Bomb"></button>
+    </div>
+    <div id="overlay" aria-live="polite" hidden></div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

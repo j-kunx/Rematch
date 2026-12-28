@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Last Card on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/lastcard.css" />
+    <script src="/assets/lastcard-game.js" type="module"></script>
+  </head>
+  <body class="lastcard">
+    <button class="key" type="button" id="sound"></button>
+    <main id="table">
+      <p id="watching" hidden></p>
+      <ul id="players" aria-label="Players"></ul>
+      <div id="middle">
+        <div id="ring" aria-hidden="true"></div>
+        <button type="button" id="deck" aria-label="Draw"><b id="penalty" hidden></b></button>
+        <div id="pile" role="img"></div>
+        <p id="color"></p>
+      </div>
+      <div id="picker" role="dialog" aria-labelledby="question" hidden>
+        <h2 id="question"></h2>
+        <div id="options"></div>
+        <button type="button" class="link" id="cancel">Cancel</button>
+      </div>
+    </main>
+    <section id="mine" aria-label="Your cards">
+      <div id="clock" aria-hidden="true" hidden><i></i></div>
+      <p id="task" role="status"></p>
+      <p id="news" aria-live="polite"></p>
+      <div id="actions">
+        <button type="button" class="btn go" id="call">Last card!</button>
+        <button type="button" class="btn go" id="catch"></button>
+        <button type="button" class="btn" id="challenge">Challenge</button>
+        <button type="button" class="btn" id="draw"></button>
+        <button type="button" class="btn" id="keep">Keep it</button>
+      </div>
+      <ul id="hand" aria-label="Your cards"></ul>
+    </section>
+    <div id="overlay" aria-live="polite" hidden></div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

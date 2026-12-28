@@ -1,103 +1,16 @@
 // What each game shows in the lobby. The host changes it, everyone else reads it.
 import { loadCountries, pickCountries } from "./countries.js";
 import { icon } from "./drawing.js";
-
-const ICONS = {
-  open: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/>',
-  locked: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-  swap: '<path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.7 0 2.8-1.1 3.7-2.6M13.3 9.6C14.2 8.1 15.3 7 17 7h3M17.5 4 20.5 7l-3 3M17.5 14l3 3-3 3"/>',
-  remove: '<path d="M6 6l12 12M18 6 6 18"/>',
-};
-const PLAIN_TEXT = { autocomplete: "off", "data-1p-ignore": "", "data-lpignore": "true", "data-bwignore": "", "data-form-type": "other" };
-
-const el = (tag, props = {}, ...children) => {
-  const element = document.createElement(tag);
-  const { attrs = {}, ...rest } = props;
-  Object.assign(element, rest);
-  for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
-  element.append(...children);
-  return element;
-};
-const setText = (element, text) => {
-  if (element.textContent !== text) element.textContent = text;
-};
-const iconButton = (name, label, action) => {
-  const button = el("button", { type: "button", className: "key", title: label, attrs: { "aria-label": label } }, icon(ICONS[name]));
-  button.addEventListener("click", action);
-  return button;
-};
-
-let ids = 0;
-/** One setting: its name on the left, and the control or, for guests, its value on the right. */
-function row(label, control, hint) {
-  control.id = `setting-${++ids}`;
-  const value = el("span", { className: "value" });
-  const name = el("label", { htmlFor: control.id }, label);
-  if (hint) name.append(el("small", {}, hint));
-  return { element: el("div", { className: "setting" }, name, value, control), value, control };
-}
-
-function slider(label, { min, max, step = 1, text }, save) {
-  const input = el("input", { type: "range", min, max, step });
-  const { element, value } = row(label, input);
-  element.classList.add("wide");
-  let dragging = false;
-  input.addEventListener("input", () => {
-    dragging = true;
-    setText(value, text(input.valueAsNumber));
-  });
-  input.addEventListener("change", async () => {
-    await save(input.valueAsNumber);
-    dragging = false;
-  });
-  return {
-    element,
-    show(now, isHost) {
-      input.hidden = !isHost;
-      if (dragging) return;
-      input.value = now;
-      setText(value, text(now));
-    },
-  };
-}
-function choice(label, options, save, hint) {
-  const select = el("select", {}, ...options.map(([value, text]) => new Option(text, value)));
-  const { element, value } = row(label, select, hint);
-  select.addEventListener("change", () => save(select.value));
-  return {
-    element,
-    show(now, isHost) {
-      select.hidden = !isHost;
-      value.hidden = isHost;
-      if (select.value !== String(now)) select.value = now;
-      setText(value, select.selectedOptions[0]?.text ?? "");
-    },
-  };
-}
-function toggle(label, save, hint) {
-  const input = el("input", { type: "checkbox", className: "toggle", attrs: { role: "switch" } });
-  const { element, value } = row(label, input, hint);
-  input.addEventListener("change", () => save(input.checked));
-  return {
-    element,
-    show(now, isHost) {
-      input.hidden = !isHost;
-      value.hidden = isHost;
-      input.checked = now;
-      setText(value, now ? "On" : "Off");
-    },
-  };
-}
-/** A choice this browser remembers. The game reads it from the same place. */
-function personal(label, key) {
-  const setting = toggle(label, (on) => (on ? localStorage.setItem(key, "1") : localStorage.removeItem(key)));
-  setting.show(Boolean(localStorage.getItem(key)), true);
-  return setting.element;
-}
-const group = (title, ...children) => el("section", { className: "group" }, el("h2", {}, title), ...children);
-
-const language = (act) =>
-  choice("Words in", [["en", "English"], ["de", "Deutsch"]], (value) => act("language", { language: value }));
+import { choice, el, group, iconButton, ICONS, language, personal, PLAIN_TEXT, row, setText, slider, teamPicker, TEAMS, toggle } from "./lobby-parts.js";
+import curves from "./curves-lobby.js";
+import blast from "./blast-lobby.js";
+import tanks from "./tanks-lobby.js";
+import sketchphone from "./sketchphone-lobby.js";
+import punchline from "./punchline-lobby.js";
+import imposter from "./imposter-lobby.js";
+import lastcard from "./lastcard-lobby.js";
+import stadtlandfluss from "./stadtlandfluss-lobby.js";
+import typerace from "./typerace-lobby.js";
 
 // --- GeoBingo ---
 const COUNTRIES =
@@ -297,12 +210,12 @@ function scribble(act) {
   };
 }
 
-// --- Beat Guessr ---
+// --- Beat Guess ---
 const PACKS = {
   older: "60s and 70s", "80s": "80s", "90s": "90s", "2000s": "2000s", "2010s": "2010s", "2020s": "2020s", german: "German hits",
 };
 
-function beatguessr(act) {
+function beatguess(act) {
   const save = (body) => act("settings", body);
   let chosen = [];
   const packs = Object.entries(PACKS).map(([id, name]) =>
@@ -356,35 +269,6 @@ function fuse(act) {
       comeback.show(lobby.comeback, isHost);
       lives.show(lobby.lives, isHost);
       seconds.show(lobby.seconds, isHost);
-    },
-  };
-}
-
-// --- Teams ---
-const TEAMS = ["Red", "Blue", "Yellow", "Green"];
-
-/** Who is in which team. Everyone can change their own, and the host can move others. */
-function teamPicker(act, names) {
-  const element = el("div", { className: "teams" });
-  let last;
-  return {
-    element,
-    show(teams, picks, isHost, { members, you }) {
-      element.hidden = !teams;
-      const now = JSON.stringify([teams, picks, isHost, members.map((m) => [m.id, m.name])]);
-      if (now === last) return;
-      last = now;
-      element.replaceChildren(...names.slice(0, teams).map((name, team) => {
-        const join = el("button", { type: "button", className: "link", disabled: picks[you] === team }, picks[you] === team ? "Your team" : "Join");
-        join.addEventListener("click", () => act("team", { team }));
-        const people = members.filter((m) => picks[m.id] === team).map((m) => {
-          if (!isHost || m.id === you) return el("li", {}, m.name);
-          const move = el("button", { type: "button", title: "Move to the next team" }, m.name);
-          move.addEventListener("click", () => act("team", { id: m.id, team: (team + 1) % teams }));
-          return el("li", {}, move);
-        });
-        return el("section", { className: `team team${team}` }, el("div", { className: "head" }, el("h3", {}, name), join), el("ul", {}, ...people));
-      }));
     },
   };
 }
@@ -567,6 +451,7 @@ function poker(act) {
   };
 }
 
-const lobbies = { geobingo, scribble, beatguessr, fuse, golf, wordhints, geoduel, luegen, poker };
+const lobbies = { geobingo, scribble, beatguess, fuse, golf, wordhints, geoduel, luegen, poker,
+  curves, blast, tanks, sketchphone, punchline, imposter, lastcard, stadtlandfluss, typerace };
 /** Builds a game's settings. `act` runs a host action and tells whether it worked. */
 export const lobbyFor = (game, act, site) => lobbies[game](act, site);

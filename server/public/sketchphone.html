@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Sketch Phone on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/sketchphone.css" />
+    <script src="/assets/sketchphone-game.js" type="module"></script>
+  </head>
+  <body class="sketchphone">
+    <div class="top">
+      <div class="clock"><b id="clock" role="timer" hidden></b><span id="page"></span></div>
+      <div class="prompt" aria-live="polite">
+        <span id="label"></span>
+        <h1 id="prompt"></h1>
+      </div>
+      <button class="key" type="button" id="sound"></button>
+    </div>
+
+    <main class="desk" id="desk" hidden>
+      <div class="toolbox" id="toolbox">
+        <div class="colors" id="colors" role="group"></div>
+        <div class="set" id="sizes" role="group"></div>
+        <div class="set" id="tools" role="group"></div>
+      </div>
+      <div class="space">
+        <div class="board">
+          <canvas id="canvas" width="800" height="600"></canvas>
+          <div id="cursor" hidden></div>
+        </div>
+      </div>
+      <form class="writing" id="writing" autocomplete="off">
+        <textarea id="text" maxlength="140" aria-labelledby="label prompt" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"></textarea>
+        <button class="key" type="button" id="idea"></button>
+      </form>
+    </main>
+    <ul class="crowd" id="crowd" hidden></ul>
+
+    <main class="album" id="album" hidden><ol id="pages"></ol></main>
+    <main class="end" id="end" hidden></main>
+
+    <div class="foot" id="foot">
+      <p id="count" role="status"></p>
+      <button class="btn" type="button" id="save" hidden></button>
+      <button class="btn go" type="button" id="done" hidden></button>
+      <button class="btn go" type="button" id="next" hidden></button>
+    </div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

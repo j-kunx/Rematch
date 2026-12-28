@@ -1,7 +1,7 @@
-// Checks that every song in server/src/beatguessr/songs.ts has a clip, and shows those that are not the original.
+// Checks that every song in server/src/beatguess/songs.ts has a clip, and shows those that are not the original.
 // Run: node scripts/beat-songs.mts, or with one list only: node scripts/beat-songs.mts 80s
-import { findPreview, isOriginal } from "../server/src/beatguessr/previews.ts";
-import { SONGS } from "../server/src/beatguessr/songs.ts";
+import { findPreview, isOriginal } from "../server/src/beatguess/previews.ts";
+import { SONGS } from "../server/src/beatguess/songs.ts";
 
 const only = process.argv[2];
 const all = Object.entries(SONGS).filter(([pack]) => !only || pack === only).flatMap(([pack, songs]) => songs.map((song) => ({ pack, song })));

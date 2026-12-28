@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Tanks on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/tanks.css" />
+    <script src="/assets/tanks-game.js" type="module"></script>
+  </head>
+  <body class="tanks">
+    <main id="stage">
+      <canvas id="view" role="img" aria-label="The battlefield. Drag from your tank to aim."></canvas>
+      <div id="wind" role="img"></div>
+      <div id="top">
+        <b id="clock" hidden></b>
+        <p id="status" role="status"></p>
+        <p id="note"></p>
+      </div>
+      <button class="key" type="button" id="zoom" hidden></button>
+      <button class="key" type="button" id="sound"></button>
+    </main>
+    <section id="controls" aria-label="Your tank">
+      <div id="weapons" role="radiogroup" aria-label="Weapon"></div>
+      <p id="weapon"></p>
+      <div id="dials">
+        <div class="dial" id="drive"></div>
+        <div class="dial" id="angle"></div>
+        <div class="dial" id="power"></div>
+      </div>
+      <button class="btn go" type="button" id="fire">Fire</button>
+    </section>
+    <div id="overlay" aria-live="polite" hidden></div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

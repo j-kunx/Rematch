@@ -76,8 +76,6 @@ h2 {
 
 /* Page frame */
 .page {
-  max-width: 76rem;
-  margin: auto;
   padding: 1.1rem max(1.75rem, env(safe-area-inset-right)) 2rem max(1.75rem, env(safe-area-inset-left));
 }
 header {
@@ -380,55 +378,112 @@ footer {
   margin-top: 2.5rem;
 }
 
-/* Lobby: the chosen game */
-.story {
+/* Lobby: the chosen game, next to its settings on wide screens and above them otherwise */
+.room main {
   display: grid;
-  grid-template: "text action" auto / minmax(0, 1fr) auto;
-  gap: 0.7rem 2rem;
-  margin: 1.4rem 0 1.8rem;
+  gap: 2rem 2.25rem;
+  align-items: start;
 }
-.story .text {
+.chosen {
+  display: grid;
+  grid-template: "cover text action" auto "cover text change" 1fr / clamp(10rem, 28%, 17rem) minmax(0, 1fr) auto;
+  gap: 0.8rem 1.5rem;
+}
+.chosen .cover {
+  grid-area: cover;
+  align-self: start;
+}
+.chosen .text {
   grid-area: text;
-  align-self: center;
 }
-.story .text p {
-  max-width: 27rem;
+.chosen .text p {
+  max-width: 34rem;
   margin-top: 0.2rem;
   color: var(--soft);
 }
-.story .action {
+.chosen .action {
   grid-area: action;
-  align-self: center;
-  justify-self: end;
+}
+.chosen .go {
+  width: 100%;
+}
+#change {
+  grid-area: change;
+  align-self: start;
 }
 .wait {
   max-width: 17rem;
   font-size: 1.1rem;
   font-weight: 700;
-  text-align: right;
   overflow-wrap: anywhere;
+}
+@media (min-width: 1200px) {
+  .room main {
+    grid-template-columns: clamp(17rem, 22%, 24rem) minmax(0, 1fr);
+  }
+  .chosen {
+    grid-template: "cover" "text" "action" "change" / minmax(0, 1fr);
+  }
+  .chosen,
+  .room .ticket {
+    position: sticky;
+    top: 1.1rem;
+  }
+}
+
+/* Lobby: the window to choose a game */
+.picker {
+  width: calc(100% - 4rem);
+  max-width: none;
+  max-height: calc(100dvh - 4rem);
+  margin: 2rem auto auto;
+  padding: 0;
+}
+.picker .inside {
+  padding: 1.5rem;
+}
+.picker .link {
+  padding: 0;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.8rem 0 1.3rem;
+}
+.filters button {
+  padding: 0.4rem 0.9rem;
+  border-radius: 9px;
+  background: var(--page);
+  font-weight: 650;
+}
+.filters [aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--page);
 }
 .shelf {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 1.1rem;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1.3rem 1.1rem;
 }
 .pick {
   align-self: start;
+  text-align: left;
 }
 .pick .cover {
-  opacity: 0.45;
-  transition: opacity 120ms;
+  transition: transform 120ms;
 }
-.pick:not(:disabled):hover .cover {
-  opacity: 0.8;
+.pick:hover .cover {
+  transform: scale(1.03);
 }
 .pick[aria-pressed="true"] .cover {
-  opacity: 1 !important;
-  box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--ink);
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--ink);
 }
-.pick:disabled {
-  cursor: default;
+.short {
+  display: block;
+  margin-top: 0.5rem;
+  color: var(--soft);
+  line-height: 1.25;
 }
 
 /* Lobby: settings */
@@ -438,8 +493,21 @@ footer {
   gap: 1.8rem;
 }
 .groups {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 2.25rem;
+}
+/* Wide groups put their settings side by side, so that values stay close to their names. */
+.group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  align-content: start;
+  column-gap: 2.25rem;
+}
+.group > :not(.setting) {
+  grid-column: 1 / -1;
+}
+.group > .link {
+  justify-self: start;
 }
 .group h2 {
   margin-bottom: 0.6rem;
@@ -457,8 +525,6 @@ footer {
   gap: 0.2rem 1rem;
   min-height: 3rem;
   padding: 0.5rem 0;
-}
-.setting + .setting {
   border-top: 1px solid var(--panel);
 }
 .setting small {
@@ -530,7 +596,7 @@ footer {
 /* Lobby: GeoBingo's words */
 .wordlist {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   gap: 0.6rem;
 }
 .wordlist li {
@@ -817,29 +883,39 @@ dialog .link {
     width: 2.9rem;
   }
 
-  .story {
-    display: block;
-    margin: 1.2rem 0 1.5rem;
+  .chosen {
+    grid-template: "cover" "text" "change" / minmax(0, 1fr);
   }
-  .story .action {
+  .chosen .action {
     position: fixed;
     z-index: 2;
     inset: auto 0 0;
-    align-self: auto;
-    justify-self: stretch;
     padding: 0.7rem 1.1rem calc(0.9rem + env(safe-area-inset-bottom));
     background: var(--page);
   }
-  .story .go {
-    width: 100%;
+  #change {
+    min-height: 2.75rem;
   }
   .wait {
     max-width: none;
     text-align: center;
   }
+  .picker {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
+  .picker .inside {
+    padding: 0.6rem 1.1rem calc(1.5rem + env(safe-area-inset-bottom));
+  }
+  .filters button {
+    min-height: 2.75rem;
+  }
   .shelf {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.9rem;
+    gap: 1.1rem 0.9rem;
   }
   .groups,
   .wordlist {

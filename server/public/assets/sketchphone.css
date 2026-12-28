@@ -1,0 +1,708 @@
+/* Books that go around. Colours, buttons and notices come from style.css. */
+.sketchphone {
+  --good: #7ddb9a;
+  --paper: #fff6df;
+  --pencil: #2f3036;
+  --gap: 0.6rem;
+  display: grid;
+  grid-template: "top" auto "main" minmax(0, 1fr) "crowd" auto "foot" auto / minmax(0, 1fr);
+  gap: var(--gap);
+  height: 100dvh;
+  padding: 0 1rem calc(var(--gap) + env(safe-area-inset-bottom));
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+main {
+  grid-area: main;
+}
+
+/* Time and what to do */
+.top {
+  grid-area: top;
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(0, 4fr) minmax(7rem, 1fr);
+  align-items: center;
+  gap: 1rem;
+  min-height: 4.4rem;
+  padding: 0.4rem 0;
+}
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  white-space: nowrap;
+}
+.clock b {
+  min-width: 2ch;
+  font: 2.3rem/1 Bagel, sans-serif;
+  text-align: center;
+}
+.clock b.hurry {
+  color: var(--logo);
+}
+.clock span,
+.prompt > span {
+  color: var(--soft);
+  font-weight: 600;
+}
+.prompt {
+  text-align: center;
+}
+.prompt > span {
+  display: block;
+  line-height: 1.2;
+}
+#prompt {
+  font: 1.8rem/1.15 Bagel, sans-serif;
+  letter-spacing: normal;
+}
+#prompt.long {
+  font-size: 1.3rem;
+}
+#sound {
+  --key: var(--panel);
+  justify-self: end;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* The page somebody works on */
+.desk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap);
+  min-height: 0;
+}
+.space {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+.board {
+  position: relative;
+  width: min(100cqw, 100cqh * 4 / 3);
+  aspect-ratio: 4 / 3;
+  border-radius: 9px;
+  overflow: hidden;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+}
+.can-draw canvas {
+  cursor: none;
+  touch-action: none;
+}
+.can-draw canvas.filling {
+  cursor: crosshair;
+}
+.finished .board {
+  opacity: 0.6;
+}
+#cursor {
+  position: absolute;
+  border: 1.5px solid #000;
+  border-radius: 50%;
+  outline: 1.5px solid #fff;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.toolbox {
+  order: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  width: 100%;
+}
+.finished .toolbox {
+  opacity: 0.3;
+}
+.colors {
+  flex: 0 1 26rem;
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+}
+.colors button {
+  aspect-ratio: 1;
+  width: 100%;
+}
+.colors button:hover {
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px #000;
+}
+/* The colour in use stands out from its row. */
+.colors button[aria-pressed="true"] {
+  position: relative;
+  z-index: 1;
+  border-radius: 7px;
+  box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink);
+}
+.set {
+  --key: var(--panel);
+  display: flex;
+  gap: 0.25rem;
+}
+.set .key {
+  width: 2.5rem;
+  height: 2.75rem;
+}
+.set .key[aria-pressed="true"] {
+  background: var(--red);
+}
+#tools [data-tool="fill"] svg {
+  width: 1.75rem;
+}
+#sizes span {
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* A page from an exercise book: lines, and a red one for the margin */
+.writing {
+  --line-height: 2.4rem;
+  --margin: 3.2rem;
+  order: 2;
+  position: relative;
+  width: min(100%, 48rem);
+}
+.writing textarea {
+  display: block;
+  width: 100%;
+  height: calc(5 * var(--line-height) + 1.2rem);
+  padding: 0.6rem 4rem 0.6rem calc(var(--margin) + 0.8rem);
+  border: 0;
+  border-radius: 9px;
+  background:
+    linear-gradient(#e58a7a 0 0) var(--margin) 0 / 2px 100% no-repeat,
+    repeating-linear-gradient(#0000 0 calc(var(--line-height) - 2px), #b9cbe0 0 var(--line-height)) 0 0.6rem,
+    var(--paper);
+  color: var(--pencil);
+  font-size: 1.6rem;
+  font-weight: 650;
+  line-height: var(--line-height);
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.writing textarea::placeholder {
+  color: #7d7768;
+  font-weight: 500;
+}
+.writing textarea:read-only {
+  opacity: 0.6;
+}
+#idea {
+  --key: #e9dcc0;
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--pencil);
+}
+#idea:hover {
+  background: #dccba6;
+}
+.write :is(.space, .toolbox),
+.draw .writing,
+.describe .toolbox,
+.watch .desk > * {
+  display: none;
+}
+.write .desk {
+  justify-content: center;
+}
+.describe .writing {
+  --line-height: 2rem;
+}
+.describe .writing textarea {
+  height: calc(3 * var(--line-height) + 1.2rem);
+  font-size: 1.35rem;
+}
+
+/* Who is done */
+.crowd {
+  grid-area: crowd;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem;
+}
+.crowd li {
+  display: flex;
+  align-items: end;
+  gap: 0.7rem;
+}
+.crowd .face {
+  position: relative;
+  flex: none;
+  width: 2.6rem;
+  margin: 0;
+}
+.crowd li:not(.done) :is(.bust, b) {
+  opacity: 0.5;
+}
+.crowd .away {
+  filter: grayscale(1);
+}
+.crowd b {
+  display: none;
+  align-self: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crowd .check {
+  position: absolute;
+  right: -0.1rem;
+  bottom: -0.1rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0.15rem;
+  border-radius: 50%;
+  background: var(--good);
+  color: #12351f;
+}
+.crowd.full .face {
+  width: 1.9rem;
+}
+.foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem 1.2rem;
+  min-height: 3.2rem;
+}
+.foot .btn {
+  margin-bottom: 3px;
+}
+#count {
+  font-weight: 650;
+}
+#count:empty {
+  display: none;
+}
+
+/* The album: a chat in which nobody understood each other */
+.album {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line) transparent;
+}
+#pages {
+  --picture: calc(58dvh * 4 / 3);
+  display: grid;
+  gap: 1.1rem;
+  padding: 0.6rem 0.2rem 1.5rem;
+  list-style: none;
+}
+#pages li {
+  display: grid;
+  grid-template: "face name" auto "face body" auto / 3.4rem minmax(0, 1fr);
+  align-content: start;
+  justify-items: start;
+  gap: 0.2rem 0.7rem;
+  animation: arrive 220ms ease-out;
+}
+#pages .drawing {
+  grid-template: "name face" auto "body face" auto / minmax(0, 1fr) 3.4rem;
+  justify-items: end;
+}
+#pages .face {
+  grid-area: face;
+  align-self: end;
+  width: 100%;
+  margin: 0;
+}
+.nobody {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--soft);
+  font: 1.6rem/1 Bagel, sans-serif;
+}
+#pages .name {
+  grid-area: name;
+  color: var(--soft);
+  font-weight: 650;
+}
+.bubble {
+  grid-area: body;
+  position: relative;
+  max-width: 100%;
+}
+.bubble p {
+  min-width: 6rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: 12px 12px 12px 3px;
+  background: var(--paper);
+  color: var(--pencil);
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.drawing .bubble:has(canvas) {
+  width: min(100%, var(--picture));
+}
+.bubble canvas {
+  height: auto;
+  border-radius: 12px 12px 3px 12px;
+}
+.empty .bubble p {
+  background: var(--panel);
+  color: var(--soft);
+  font-size: 1.0625rem;
+}
+.drawing.empty .bubble p {
+  border-radius: 12px 12px 3px 12px;
+}
+.text .bubble {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+.like {
+  --key: var(--panel);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  box-sizing: content-box;
+  min-width: 1.4rem;
+  height: 2.5rem;
+  padding: 0 0.7rem;
+  font-weight: 750;
+}
+.drawing .like {
+  position: absolute;
+  bottom: -0.7rem;
+  left: -0.4rem;
+  border: 3px solid var(--page);
+}
+.like span:empty {
+  display: none;
+}
+.like svg {
+  width: 1.3rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+.like[aria-pressed="true"] svg {
+  fill: var(--logo);
+  stroke: var(--logo);
+}
+.like:disabled {
+  color: var(--soft);
+  cursor: default;
+}
+.like:disabled:hover {
+  background: var(--key);
+}
+.like:disabled:active {
+  transform: none;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem);
+  }
+}
+
+/* The favourites */
+.end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 1.6rem;
+  min-height: 0;
+  overflow: auto;
+}
+.best {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: center;
+  gap: 1.6rem 5vw;
+  width: 100%;
+}
+.best section {
+  flex: 0 1 min(40rem, 50dvh * 4 / 3);
+  min-width: 0;
+}
+.best h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.3rem;
+}
+.best canvas {
+  height: auto;
+  border-radius: 9px;
+}
+.best blockquote {
+  margin: 0;
+  padding: 1.4rem 1.6rem;
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--pencil);
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.by {
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr);
+  align-items: end;
+  gap: 0.8rem;
+  margin-top: 0.6rem;
+}
+.by b {
+  display: block;
+  font: 1.6rem/1.15 Bagel, sans-serif;
+  overflow-wrap: anywhere;
+}
+.by div {
+  padding-bottom: 0.4rem;
+}
+.by small {
+  color: var(--soft);
+  font-size: 1rem;
+}
+.keep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem 1rem;
+}
+.keep .link {
+  min-height: 2.5rem;
+}
+
+/* Wide windows: tools and people at the sides, and the album in as many columns as fit */
+@media (min-width: 1100px) and (min-height: 521px) {
+  .making {
+    grid-template:
+      "top top" auto
+      "main crowd" minmax(0, 1fr)
+      "foot foot" auto
+      / minmax(0, 1fr) clamp(12rem, 14vw, 18rem);
+    column-gap: 1.6rem;
+  }
+  .crowd {
+    align-content: safe center;
+    flex-flow: column nowrap;
+    justify-content: safe center;
+    gap: 0.5rem;
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+  .crowd b {
+    display: block;
+  }
+  .crowd:not(.full) .face {
+    width: 3.6rem;
+  }
+  .draw .desk,
+  .describe .desk {
+    flex-direction: row;
+    gap: 1.6rem;
+  }
+  /* Bright and dark colours side by side, next to one column of buttons */
+  .toolbox {
+    --cell: min(3rem, 5.4dvh);
+    order: 0;
+    flex: none;
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 0.8rem;
+    width: auto;
+  }
+  .colors {
+    grid-row: 1 / 3;
+    grid-auto-flow: column;
+    grid-template: repeat(13, var(--cell)) / repeat(2, var(--cell));
+  }
+  .set {
+    flex-direction: column;
+  }
+  #tools {
+    align-self: end;
+  }
+  .set .key {
+    width: calc(var(--cell) * 1.15);
+    height: calc(var(--cell) * 1.2);
+  }
+  .describe .writing {
+    flex: 0 1 34%;
+  }
+  .describe .writing textarea {
+    height: calc(6 * var(--line-height) + 1.2rem);
+  }
+  .write textarea {
+    font-size: 2rem;
+  }
+  .write .writing {
+    --line-height: 3rem;
+    width: 100%;
+  }
+  /* Two rows fit into the window */
+  #pages {
+    --picture: max(20rem, (50dvh - 9.6rem) * 4 / 3);
+    grid-template-columns: repeat(auto-fit, minmax(calc(var(--picture) + 5rem), 1fr));
+    gap: 1.8rem 2.2rem;
+  }
+}
+/* Enough room to have the page exactly in the middle */
+@media (min-width: 1500px) and (min-height: 521px) {
+  .toolbox {
+    width: clamp(12rem, 14vw, 18rem);
+    justify-content: start;
+  }
+}
+
+@media (max-width: 700px) {
+  .sketchphone {
+    --gap: 0.45rem;
+    padding-inline: var(--gap);
+  }
+  .top {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    min-height: 3.6rem;
+    padding: 0.3rem 0;
+  }
+  .clock {
+    display: grid;
+    justify-items: center;
+    gap: 0;
+    min-width: 2.75rem;
+  }
+  .clock b {
+    font-size: 1.7rem;
+  }
+  .clock span {
+    max-width: 5.5rem;
+    font-size: 0.8rem;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
+  .prompt > span {
+    font-size: 0.9rem;
+  }
+  #prompt {
+    font-size: 1.25rem;
+  }
+  #prompt.long {
+    font-size: 1rem;
+  }
+  .toolbox {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .colors,
+  .set {
+    flex: 1 1 100%;
+  }
+  .set .key {
+    flex: 1;
+  }
+  .writing {
+    --margin: 1.7rem;
+  }
+  .writing textarea {
+    padding-right: 3.7rem;
+    font-size: 1.35rem;
+  }
+  :is(.draw, .describe) .crowd {
+    display: none;
+  }
+  #pages li {
+    grid-template-columns: 2.6rem minmax(0, 1fr);
+    column-gap: 0.5rem;
+  }
+  #pages .drawing {
+    grid-template-columns: minmax(0, 1fr) 2.6rem;
+  }
+  .bubble p {
+    font-size: 1.15rem;
+  }
+}
+/* A phone on its side: tools next to the page */
+@media (max-height: 520px) and (min-width: 560px) {
+  .top {
+    min-height: 2.9rem;
+    padding: 0.1rem 0;
+  }
+  .prompt > span,
+  .making .crowd {
+    display: none;
+  }
+  #prompt {
+    font-size: 1.1rem;
+  }
+  .draw .desk,
+  .describe .desk {
+    flex-direction: row;
+  }
+  .toolbox {
+    flex: 0 0 15rem;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .colors,
+  .set {
+    flex: 1 1 100%;
+  }
+  .set .key {
+    flex: 1;
+    height: 2.4rem;
+  }
+  .writing {
+    --line-height: 2rem;
+  }
+  .describe .writing {
+    flex: 0 0 45%;
+  }
+  .foot {
+    min-height: 2.6rem;
+  }
+}
+/* With the keyboard of a phone open, the drawing stays in sight. */
+@media (max-height: 460px) and (max-width: 559px) {
+  .foot {
+    min-height: 0;
+  }
+  .making .crowd {
+    display: none;
+  }
+  .describe .writing {
+    --line-height: 1.6rem;
+  }
+  .describe .writing textarea {
+    height: calc(2 * var(--line-height) + 1.2rem);
+    font-size: 1.1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pages li {
+    animation: none;
+  }
+}

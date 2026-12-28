@@ -1,0 +1,677 @@
+/* Stadt Land Fluss. Colours, buttons and notices come from style.css. */
+.slf {
+  --teal: #1b7a8c;
+  --teal-dark: #08434f;
+  --rule: #c3cfd0;
+  --pen: #b92c17;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+#main {
+  grid-row: 2;
+  min-height: 0;
+  padding: 1.2rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#sound {
+  --key: var(--panel);
+  position: fixed;
+  z-index: 2;
+  top: 0.9rem;
+  right: 0.8rem;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.paper {
+  border-radius: 9px;
+  background: #f8f3e4;
+  color: var(--page);
+}
+.small {
+  color: var(--soft);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--teal);
+  box-shadow: 0 4px 0 var(--teal-dark);
+  color: #fff;
+  font: 2.6rem/1 Bagel, sans-serif;
+}
+.head-of {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 2.4rem;
+}
+.name {
+  max-width: 100%;
+}
+.you .name {
+  color: var(--logo);
+}
+
+/* The strip at the top: letter, what is happening, time */
+#top {
+  position: relative;
+  display: grid;
+  grid-row: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0.6rem 4.4rem 1rem 1.2rem;
+  background: var(--panel);
+}
+#letter {
+  z-index: 1;
+  transform-origin: 0 0;
+  width: 4rem;
+  height: 4rem;
+}
+#round {
+  color: var(--soft);
+  font-weight: 600;
+  line-height: 1.2;
+}
+#clock {
+  font: 2.6rem/1 Bagel, sans-serif;
+}
+#time {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: var(--ink);
+  transform-origin: 0 50%;
+}
+.hurry #clock {
+  color: #ffd04d;
+}
+.hurry #time {
+  background: #ffd04d;
+}
+
+/* The letter is drawn */
+#draw,
+#end {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  min-height: 100%;
+  text-align: center;
+}
+[data-phase="draw"] #main,
+[data-phase="end"] #main {
+  grid-row: 1 / -1;
+}
+#draw h1,
+#end h1 {
+  font: 2.6rem/1.1 Bagel, sans-serif;
+  letter-spacing: normal;
+}
+#draw .tile {
+  width: clamp(8.5rem, 34vh, 22rem);
+  aspect-ratio: 1;
+  border-radius: 12px;
+  box-shadow: 0 8px 0 var(--teal-dark);
+  font-size: clamp(6rem, 25vh, 16rem);
+}
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+.names li {
+  padding: 0.3rem 0.8rem;
+  border-radius: 7px;
+  background: var(--panel);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The sheet to fill in. It takes the whole window, and its lines spread over it. */
+#sheet {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(max-content, min(9.5rem, 13dvh));
+  align-content: center;
+  column-gap: 3rem;
+  min-height: 100%;
+  padding: 0.6rem 2rem 1.6rem;
+}
+.field {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: end;
+  align-items: baseline;
+  padding-top: 0.8rem;
+  scroll-margin: 0.6rem;
+}
+.field label {
+  color: #4d5a5c;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.field .hint {
+  color: var(--pen);
+  font-weight: 650;
+}
+.field input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  padding: 0.25rem 2.2rem 0.35rem 0.1rem;
+  border: 0;
+  border-bottom: 2px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.field input:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 2px 0 var(--teal);
+}
+.field svg {
+  position: absolute;
+  right: 0.2rem;
+  bottom: 0.9rem;
+  width: 1.4rem;
+  color: var(--teal);
+  visibility: hidden;
+}
+.field.fits svg {
+  visibility: visible;
+}
+.closed input {
+  color: #5d6467;
+}
+
+/* The strip at the bottom: everyone, and what to press */
+#foot {
+  display: flex;
+  flex-wrap: nowrap;
+  grid-row: 3;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  margin: 0;
+  padding: 0.5rem 1.2rem calc(0.6rem + env(safe-area-inset-bottom));
+  background: var(--panel);
+}
+#players {
+  display: flex;
+  gap: 1rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+#players li {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  min-width: 3.2rem;
+  max-width: 5.5rem;
+  line-height: 1.2;
+}
+#players .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+#players small {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+#players .away .head-of {
+  opacity: 0.4;
+}
+/* The tick of whoever is done */
+#players .head-of svg + svg {
+  position: absolute;
+  right: -0.4rem;
+  bottom: 0;
+  width: 1.2rem;
+  padding: 0.15rem;
+  border-radius: 5px;
+  background: #5fd068;
+  color: #173d1b;
+  visibility: hidden;
+}
+#players .ready svg + svg {
+  visibility: visible;
+}
+#buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1.4rem;
+}
+
+/* The answers side by side */
+#review {
+  display: grid;
+  gap: 1.1rem;
+}
+.answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.1rem;
+}
+.answer {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: 0.7rem;
+  padding: 1rem 1.1rem 0.7rem;
+}
+.fresh .answer {
+  animation: lay 220ms ease-out both;
+}
+.answer .text {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.8rem;
+  font-size: 1.6rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.answer .text span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.struck .text span {
+  color: #6b7072;
+  text-decoration: line-through 3px var(--pen);
+}
+.points {
+  flex: none;
+  min-width: 2.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 7px;
+  font-size: 1.15rem;
+  text-align: center;
+}
+.p20 {
+  background: #ffd04d;
+}
+.p10 {
+  background: var(--teal);
+  color: #fff;
+}
+.p5 {
+  background: #bfdde0;
+}
+.p0 {
+  background: #dcd7c8;
+}
+.by {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.faces {
+  display: flex;
+  flex: none;
+}
+.faces .head-of + .head-of {
+  margin-left: -0.7rem;
+}
+.faces .head-of:nth-child(n + 6) {
+  display: none;
+}
+.judge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+.answer .link {
+  min-height: 2.75rem;
+  color: #4d5a5c;
+}
+.answer :focus-visible {
+  outline-color: var(--teal);
+}
+.thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 3.8rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.8rem;
+  border: 2px solid #b9b5a6;
+  border-radius: 7px;
+  font-weight: 650;
+}
+.thumb svg {
+  width: 1.3rem;
+}
+.thumb[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #fff;
+}
+.verdict {
+  color: var(--pen);
+  font-weight: 700;
+}
+.known {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+  color: #356b3a;
+  font-weight: 650;
+}
+.known svg {
+  width: 1rem;
+}
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.4rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 9px;
+  background: var(--panel);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.pair .thumb {
+  border-color: var(--line);
+}
+.nothing {
+  padding: 4rem 1rem;
+  color: var(--soft);
+  font-size: 1.4rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+/* Standings and the podium */
+.table {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.table li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 1.2rem 0.6rem 0.9rem;
+  border-radius: 9px;
+  background: var(--panel);
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+.table .head-of {
+  width: 3rem;
+}
+.table .rank {
+  width: 1.8rem;
+  color: var(--soft);
+  text-align: center;
+}
+.table .name {
+  flex: 1;
+  min-width: 0;
+}
+.table .score {
+  min-width: 3rem;
+  font-size: 1.5rem;
+  text-align: right;
+}
+.bars {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(max-content, 7rem);
+  align-content: center;
+  min-height: 100%;
+}
+.bars li {
+  position: relative;
+  overflow: hidden;
+}
+.bars li > * {
+  position: relative;
+}
+.bars .reach {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--teal-dark);
+}
+.bars .you .reach {
+  background: var(--teal);
+}
+.bars .rank,
+.bars .you .name {
+  color: inherit;
+}
+#scores {
+  height: 100%;
+}
+.podium {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 0.8rem;
+  width: 100%;
+  margin-block: 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: grid;
+  justify-items: center;
+  width: min(32%, 20rem);
+  min-width: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.step:nth-child(2) {
+  order: -1;
+}
+.step .head-of {
+  width: min(80%, 17vh);
+}
+.step .name {
+  margin-block: 0.2rem 0.4rem;
+}
+.block {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  height: 11vh;
+  min-height: 4.5rem;
+  border-radius: 9px 9px 0 0;
+  background: var(--panel);
+}
+.place1 .block {
+  height: 23vh;
+  background: var(--teal);
+}
+.place2 .block {
+  height: 17vh;
+}
+.block b {
+  font: 2.6rem/1.1 Bagel, sans-serif;
+}
+
+@keyframes lay {
+  from {
+    opacity: 0;
+    transform: translateY(0.6rem);
+  }
+}
+
+@media (min-width: 1000px) {
+  .bars.many {
+    grid-auto-rows: max-content;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bars:not(.many) li {
+    font-size: 1.6rem;
+  }
+  .bars:not(.many) .head-of {
+    width: 4.2rem;
+  }
+  .bars:not(.many) .score {
+    min-width: 5rem;
+    font-size: 2.2rem;
+  }
+}
+@media (min-width: 1400px) {
+  #sheet {
+    grid-auto-rows: minmax(max-content, min(14rem, 17dvh));
+    column-gap: 4rem;
+    padding: 0.6rem 4rem 2.4rem;
+  }
+  #sheet:has(.field:nth-child(7)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .field label,
+  .field .hint {
+    font-size: 1.25rem;
+  }
+  .field input {
+    font-size: 2.3rem;
+  }
+}
+/* Few answers on a big screen are shown big. */
+@media (min-width: 1000px) and (min-height: 700px) {
+  #review {
+    align-content: center;
+    min-height: 100%;
+  }
+  .answers:not(:has(.answer:nth-child(7))) {
+    grid-template-columns: repeat(auto-fit, minmax(27rem, 1fr));
+  }
+  .answers:not(:has(.answer:nth-child(7))) .answer {
+    gap: 1.2rem;
+    padding: 1.6rem 1.8rem 1.1rem;
+    font-size: 1.2rem;
+  }
+  .answers:not(:has(.answer:nth-child(7))) .text {
+    font-size: 2.6rem;
+  }
+  .answers:not(:has(.answer:nth-child(7))) .points {
+    min-width: 3.6rem;
+    font-size: 1.7rem;
+  }
+  .answers:not(:has(.answer:nth-child(7))) .head-of {
+    width: 4.2rem;
+  }
+}
+@media (max-width: 700px) {
+  #main {
+    padding: 0.7rem;
+  }
+  #top {
+    gap: 0.7rem;
+    padding: 0.45rem 3.9rem 0.7rem 0.7rem;
+  }
+  #sound {
+    top: 0.45rem;
+    right: 0.5rem;
+  }
+  #letter {
+    width: 2.9rem;
+    height: 2.9rem;
+    font-size: 1.9rem;
+  }
+  #round {
+    font-size: 0.9rem;
+  }
+  #title {
+    font-size: 1.15rem;
+  }
+  #clock {
+    font-size: 2rem;
+  }
+  #sheet {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(max-content, 6rem);
+    padding: 0.1rem 1rem 1rem;
+  }
+  .field {
+    padding-top: 0.6rem;
+  }
+  .field input {
+    font-size: 1.3rem;
+  }
+  .field svg {
+    bottom: 0.65rem;
+  }
+  #foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+    padding: 0.45rem 0.7rem calc(0.7rem + env(safe-area-inset-bottom));
+  }
+  #players .head-of {
+    width: 2rem;
+  }
+  #buttons .btn {
+    flex: 1;
+    max-width: 16rem;
+    margin-left: auto;
+  }
+  .table .head-of {
+    width: 2.4rem;
+  }
+}
+/* A phone's keyboard is open: only what is needed to write */
+@media (max-height: 460px) {
+  #players {
+    display: none;
+  }
+  #top {
+    padding-block: 0.3rem 0.5rem;
+  }
+  #letter {
+    width: 2.6rem;
+    height: 2.6rem;
+    font-size: 1.7rem;
+  }
+  #sound {
+    top: 0.25rem;
+  }
+  #foot {
+    padding-block: 0.35rem 0.5rem;
+  }
+  #buttons {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #buttons .btn {
+    padding-block: 0.4rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slf * {
+    animation: none !important;
+  }
+}

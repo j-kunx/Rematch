@@ -1,0 +1,600 @@
+/* The typing race. Colours, buttons and notices come from style.css. */
+.typerace {
+  --grass: #3f6b48;
+  --lane: #a34a38;
+  --right-ink: #a5e08a;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+#sound {
+  --key: var(--panel);
+  position: fixed;
+  z-index: 4;
+  top: 0.5rem;
+  right: 0.6rem;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 3.75rem;
+  padding: 0 4rem 0 1.25rem;
+  white-space: nowrap;
+}
+.top b {
+  font: 1.6rem/1 Bagel, sans-serif;
+}
+#note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--soft);
+  font-weight: 650;
+}
+#note.soon {
+  color: #ffd04d;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The track. Tops, heights and sizes come from the script. */
+#track {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 0;
+  /* Room for the heads in the first lane */
+  padding-top: 10px;
+  background: var(--grass);
+  overflow: hidden;
+}
+#lanes {
+  position: relative;
+  background: var(--lane);
+}
+/* The start, and the chequered finish */
+#lanes::before,
+#lanes::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+}
+#lanes::before {
+  left: var(--line);
+  width: 4px;
+  background: var(--ink);
+}
+#lanes::after {
+  right: var(--finish);
+  width: 14px;
+  background: conic-gradient(#1b1a1f 25%, #fffdf7 0 50%, #1b1a1f 0 75%, #fffdf7 0) 0 0 / 14px 14px;
+}
+.lane {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid #ffffff59;
+  line-height: 1.1;
+}
+.lane:last-child {
+  border-bottom: 1px solid #ffffff59;
+}
+.shared .lane {
+  border-color: #ffffff24;
+}
+.lane.you {
+  z-index: 2;
+  background: #ffffff24;
+}
+.lane .name,
+.lane .tempo {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.lane .name {
+  left: 0.75rem;
+  width: calc(var(--left) - 1rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.lane .tempo {
+  right: 0.75rem;
+  z-index: 1;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.lane .tempo b {
+  color: #ffe08a;
+}
+.lane.you .name {
+  color: #ffe08a;
+}
+.shared .name,
+.shared .tempo {
+  display: none;
+}
+.runner {
+  position: absolute;
+  z-index: 1;
+  bottom: 6%;
+  left: var(--left);
+}
+.runner svg {
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 95%;
+}
+.lane.away .runner {
+  opacity: 0.4;
+}
+.lane.there .runner svg {
+  animation: cheer 420ms ease-in-out infinite alternate;
+}
+.runner.trip svg {
+  animation: trip 650ms ease-out;
+}
+
+/* The traffic light */
+#start {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  width: fit-content;
+  height: fit-content;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.9rem 1.2rem 0.9rem 0.9rem;
+  border-radius: 12px;
+  background: var(--page);
+}
+#light {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.45rem;
+  border-radius: 9px;
+  background: #121316;
+}
+#light i {
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 50%;
+  background: #33353b;
+}
+#light.red i:nth-child(1),
+#light.yellow i:nth-child(1) {
+  background: #ff4a36;
+}
+#light.yellow i:nth-child(2) {
+  background: #ffc53a;
+}
+#light.green i:nth-child(3) {
+  background: #58d56a;
+}
+#count {
+  display: block;
+  min-width: 2.6rem;
+  font: 3.6rem/1 Bagel, sans-serif;
+}
+#count:empty {
+  display: none;
+}
+#rules {
+  max-width: 23rem;
+  margin-top: 0.3rem;
+  font-weight: 600;
+}
+#rules:empty {
+  display: none;
+}
+
+/* The text and the field */
+#desk {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(0, 72rem) minmax(7rem, 1fr);
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.1rem 1.5rem calc(1rem + env(safe-area-inset-bottom));
+}
+.stat {
+  color: var(--soft);
+  font-weight: 650;
+  text-align: center;
+}
+.stat b {
+  display: block;
+  color: var(--ink);
+  font: 3.4rem/1 Bagel, sans-serif;
+}
+#typing {
+  grid-column: 2;
+  display: grid;
+  gap: 0.7rem;
+}
+#text {
+  position: relative;
+  max-height: 7.2em;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: clamp(1.35rem, 1.6vw, 1.85rem);
+  font-weight: 550;
+  line-height: 1.44;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#text .done {
+  color: #8d9098;
+}
+#text .now {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.2em;
+}
+#text .right {
+  color: var(--right-ink);
+}
+#text .bad {
+  border-radius: 3px;
+  background: var(--red);
+  color: #fff;
+}
+/* Sudden death: a small flag before the word one is sent back to */
+#text .flag::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.75em;
+  margin-right: 0.2em;
+  background: #ffd04d;
+  clip-path: polygon(0 0, 100% 28%, 22% 56%, 22% 100%, 0 100%);
+}
+#field {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.9rem;
+  border: 2px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  font-size: 1.6rem;
+  font-weight: 650;
+}
+#field:focus {
+  border-color: var(--ink);
+  outline: none;
+}
+#field.wrong {
+  border-color: var(--logo);
+  background: #7d2415;
+}
+#field:read-only {
+  visibility: hidden;
+}
+#hint {
+  min-height: 1.5rem;
+  color: #ffd04d;
+  font-weight: 650;
+}
+
+/* Between the races, and at the end */
+#overlay {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  background: var(--page);
+}
+#overlay.result {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.sheets {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.8fr);
+  align-items: start;
+  gap: 1.5rem 3.5rem;
+  padding: 1.25rem 2.5rem;
+  overflow-y: auto;
+}
+.sheets h2 {
+  margin-bottom: 0.5rem;
+  font: 1.6rem/1.75 Bagel, sans-serif;
+}
+#overlay table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+#overlay th,
+#overlay td {
+  padding: 0.3rem 0.5rem;
+  text-align: right;
+  white-space: nowrap;
+}
+#overlay thead th {
+  color: var(--soft);
+  font-weight: 600;
+}
+#overlay thead th:nth-child(2) {
+  text-align: left;
+}
+#overlay tbody tr {
+  border-top: 1px solid var(--panel);
+}
+#overlay tbody .you {
+  background: var(--panel);
+}
+/* Long names give way to the numbers. */
+#overlay .who {
+  width: 100%;
+  max-width: 0;
+  text-align: left;
+}
+.who > div {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.who .face {
+  flex: none;
+  width: 2.3rem;
+  margin: 0;
+}
+.who .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#overlay td:first-child {
+  width: 2.4rem;
+}
+#overlay .rank,
+#overlay .main {
+  font: 1.25rem/1.2 Bagel, sans-serif;
+}
+.soft {
+  color: var(--soft);
+}
+#overlay .out {
+  color: var(--alert);
+  font-weight: 700;
+}
+.slow {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0;
+  list-style: none;
+}
+.slow li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.2rem 1rem;
+}
+.slow b {
+  overflow-wrap: anywhere;
+}
+.slow span {
+  color: var(--soft);
+}
+.slow i {
+  grid-column: 1 / -1;
+  height: 0.45rem;
+  border-radius: 3px;
+  background: var(--logo);
+}
+.many .who .face {
+  width: 1.65rem;
+}
+#overlay .many th,
+#overlay .many td {
+  padding-block: 0.08rem;
+}
+/* Big rows while there is room for them */
+@media (min-width: 1300px) and (min-height: 700px) {
+  .sheets.few {
+    font-size: 1.3rem;
+  }
+  .few .who .face {
+    width: 3.6rem;
+  }
+  #overlay .few .rank,
+  #overlay .few .main {
+    font-size: 1.7rem;
+  }
+}
+.foot {
+  display: grid;
+  justify-items: center;
+  padding: 0.8rem 1rem calc(1.1rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--panel);
+}
+
+#overlay.end {
+  align-content: center;
+  justify-items: center;
+  gap: 1.5rem;
+  padding: 1rem;
+  text-align: center;
+}
+#overlay h1 {
+  font: clamp(2.4rem, 5vw, 4.5rem) / 1.1 Bagel, sans-serif;
+  letter-spacing: normal;
+}
+#overlay.end p {
+  color: var(--soft);
+  font-weight: 600;
+}
+.podium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: min(100%, 72rem);
+  padding: 0;
+  list-style: none;
+}
+.podium li {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 24rem;
+}
+.podium .portrait {
+  width: min(62%, 24vh);
+  margin: auto;
+}
+.podium .step1 .portrait {
+  width: min(78%, 30vh);
+}
+.podium .name {
+  display: block;
+  overflow: hidden;
+  padding: 0.3rem 0.4rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.2rem;
+}
+.podium .block {
+  display: grid;
+  align-content: start;
+  height: 16vh;
+  padding: 0.6rem 0.4rem;
+  background: var(--panel);
+  color: var(--soft);
+  font-weight: 650;
+}
+.podium .block b {
+  color: var(--ink);
+  font: 2.4rem/1.1 Bagel, sans-serif;
+}
+.podium .step1 .block {
+  height: 23vh;
+  background: #c48a17;
+  color: #fff;
+}
+.podium .step3 .block {
+  height: 12vh;
+}
+
+@keyframes cheer {
+  to {
+    transform: translateY(-9%) rotate(-4deg);
+  }
+}
+@keyframes trip {
+  25%,
+  60% {
+    transform: rotate(82deg);
+  }
+}
+
+@media (max-width: 1100px) {
+  .sheets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 2rem;
+    padding-inline: 1.25rem;
+  }
+  .sheets section:first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  .top {
+    height: 2.9rem;
+    padding-left: 0.8rem;
+    gap: 0.7rem;
+    font-size: 0.95rem;
+  }
+  .top b {
+    font-size: 1.15rem;
+  }
+  #sound {
+    top: 0.2rem;
+    right: 0.3rem;
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  #desk {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.3rem 1rem;
+    padding: 0.4rem 0.8rem calc(0.5rem + env(safe-area-inset-bottom));
+  }
+  #typing {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: 0.4rem;
+  }
+  .stat {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+  #place {
+    justify-content: end;
+  }
+  .stat b {
+    font-size: 1.5rem;
+  }
+  #text {
+    max-height: 5.76em;
+    font-size: 1.2rem;
+  }
+  #field {
+    padding-block: 0.35rem;
+    font-size: 1.3rem;
+  }
+  .lane .name {
+    left: 0.4rem;
+    width: calc(var(--left) - 0.5rem);
+  }
+  .lane .tempo {
+    right: 0.4rem;
+  }
+  #light i {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  #count {
+    font-size: 2.6rem;
+  }
+  #rules {
+    font-size: 0.95rem;
+  }
+  .sheets {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.6rem 0.8rem;
+  }
+  .sheets h2 {
+    margin-bottom: 0;
+  }
+  #overlay th,
+  #overlay td {
+    padding: 0.2rem 0.25rem;
+    font-size: 0.92rem;
+  }
+  #overlay tbody td.soft {
+    white-space: normal;
+    line-height: 1.1;
+  }
+  .who > div {
+    gap: 0.35rem;
+  }
+  .who .face {
+    width: 1.7rem;
+  }
+}
+/* Next to an open keyboard only the essentials fit. */
+@media (max-height: 430px) {
+  #text {
+    max-height: 4.32em;
+  }
+  #hint:empty {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typerace * {
+    animation: none !important;
+  }
+}

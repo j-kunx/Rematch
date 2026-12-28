@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { cover, freeSeat } from "./art.js";
 import { avatarSaver, bust, characterMaker } from "./character.js";
-import { games } from "./games.js";
+import { games, groups } from "./games.js";
 import { lobbyFor } from "./lobbies.js";
 
 const $ = (id) => document.getElementById(id);
@@ -105,23 +105,47 @@ let shownGame;
 let lobby;
 const picks = new Map();
 
-function buildShelf() {
+function buildPicker() {
   for (const [id, game] of Object.entries(games)) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "pick";
-    button.setAttribute("aria-label", game.name);
+    button.setAttribute("aria-label", `${game.name}: ${game.short}`);
     const art = document.createElement("span");
     art.className = "cover";
     art.append(cover(id));
-    button.append(art);
+    const short = document.createElement("span");
+    short.className = "short";
+    short.textContent = game.short;
+    button.append(art, short);
     button.addEventListener("click", () => {
+      $("picker").close();
       if (state.game !== id) act("choose", { game: id });
     });
     picks.set(id, button);
     $("shelf").append(button);
   }
+  for (const [id, name] of [["", "All"], ...Object.entries(groups)]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = name;
+    button.dataset.group = id;
+    button.addEventListener("click", () => filter(id));
+    $("filters").append(button);
+  }
 }
+function filter(group) {
+  for (const button of $("filters").children) button.setAttribute("aria-pressed", button.dataset.group === group);
+  for (const [id, button] of picks) button.hidden = Boolean(group) && games[id].group !== group;
+}
+$("change").addEventListener("click", () => {
+  filter("");
+  $("picker").showModal();
+  picks.get(state.game).focus();
+});
+$("picker-close").addEventListener("click", () => $("picker").close());
+// The content fills the dialog, so a click on the dialog itself is one beside it.
+$("picker").addEventListener("click", (event) => event.target === $("picker") && $("picker").close());
 
 function render() {
   const { members, host, you, playing } = state;
@@ -133,18 +157,17 @@ function render() {
     shownGame = state.game;
     lobby = lobbyFor(state.game, act, site);
     $("settings").replaceChildren(...lobby.elements);
+    $("cover").replaceChildren(cover(state.game));
   }
   lobby.show(state.lobby, isHost, state.language, state);
   setText($("title"), isHost ? game.name : `${hostName} picked ${game.name}`);
   setText($("about"), game.about);
   setText($("wait"), `Waiting for ${hostName} to start`);
-  $("start").hidden = !isHost;
+  $("start").hidden = $("change").hidden = !isHost;
   $("wait").hidden = isHost;
 
-  for (const [id, button] of picks) {
-    button.setAttribute("aria-pressed", id === state.game);
-    button.disabled = !isHost;
-  }
+  for (const [id, button] of picks) button.setAttribute("aria-pressed", id === state.game);
+  if ($("picker").open && (!isHost || playing)) $("picker").close();
 
   setText($("count"), `${members.length} ${members.length === 1 ? "player" : "players"} in the room`);
   renderPeople(isHost);
@@ -322,5 +345,5 @@ try {
 } catch (error) {
   showError(error.message);
 }
-buildShelf();
+buildPicker();
 connect();

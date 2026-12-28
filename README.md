@@ -8,13 +8,22 @@ People meet in a room with a 4-letter code. The host picks a game, everyone move
 | --- | --- | --- |
 | Geo Bingo | `/geobingo/` | Modified copy of [GeoBingo.io](https://github.com/s0er3n/GeoBingo.io), in this repository |
 | Scribble | `/scribble/` | Written for this site, with the rules of [skribbl.io](https://skribbl.io/) |
-| Beat Guessr | `/beatguessr/` | Written for this site, everyone races to name the hit that is playing |
+| Beat Guess | `/beatguess/` | Written for this site, everyone races to name the hit that is playing |
 | Short Fuse | `/fuse/` | Written for this site, a word game with a bomb |
 | Lügen | `/luegen/` | Written for this site, the card game in which everyone lies |
 | Poker | `/poker/` | Written for this site, Texas hold'em for play chips |
 | Word Hints | `/wordhints/` | Written for this site, two teams find their secret words through one-word hints, in English and German |
 | Geo Duel | `/geoduel/` | Written for this site, a Street View duel between two teams, with the rules of [GeoGuessr](https://www.geoguessr.com/) |
 | Mini Golf | `/golf/` | Written for this site, mini golf with trick shots and teams |
+| Curves | `/curves/` | Written for this site, growing lines that must not touch, as in Achtung, die Kurve |
+| Blast | `/blast/` | Written for this site, bombs in a maze, as in Bomberman |
+| Tanks | `/tanks/` | Written for this site, artillery on hills that can be blown apart |
+| Sketch Phone | `/sketchphone/` | Written for this site, sentences and drawings passed around, as in Gartic Phone |
+| Punchline | `/punchline/` | Written for this site, the funnier answer wins the vote, as in Quiplash, in English and German |
+| Imposter | `/imposter/` | Written for this site, one player does not know the word, in English and German |
+| Last Card | `/lastcard/` | Written for this site, match the colour or the number, with house rules |
+| Stadt Land Fluss | `/stadtlandfluss/` | Written for this site, the classic with one letter and several categories, in English and German |
+| Type Race | `/typerace/` | Written for this site, a typing race for a cup, in English and German |
 
 No database: rooms and scores live in memory and are gone after a restart.
 
@@ -57,7 +66,13 @@ Geo Bingo and Geo Duel each load one map and one Street View per player and game
 
 ## Add another game
 
-Give the game a server part like `server/src/scribble`, and serve its page in `server/src/app.ts` behind `requireSession`. Add its id to `GAMES` in `server/src/rooms.ts`, connect it in `games` and the `start` action in `server/src/app.ts`, and add its name, cover and lobby in `server/public/assets` (`games.js`, `art.js`, `lobbies.js`). Rooms show games in a frame.
+The newer games all connect through `server/src/module.ts`, which takes care of sockets, sign-in, starting, stopping and games won. `server/src/curves` is an example. For a game with the id `mygame`:
+
+1. Write `server/src/mygame/index.ts`, which exports a `GameModule`, and add it to `server/src/modules.ts`.
+2. Add its page `server/public/mygame.html`, and its lobby settings in `server/public/assets/mygame-lobby.js`.
+3. Add its name, cover and lobby in `games.js`, `art.js` and `lobbies.js` in `server/public/assets`.
+
+Rooms show games in a frame. The older games are connected one by one in `server/src/app.ts`.
 
 ## Add a hole to Mini Golf
 
@@ -67,9 +82,9 @@ Holes are plain data in `server/src/golf/courses.ts`. `node scripts/golf-solve.m
 
 Short Fuse reads its words from `server/src/fuse/words`. To add words, put them into `EXTRA` in `scripts/fuse-words.mjs` and run it as described at its top.
 
-## Change the songs in Beat Guessr
+## Change the songs in Beat Guess
 
-The songs are in `server/src/beatguessr/songs.ts`, one line each. `node scripts/beat-songs.mts` checks that all of them have a clip, and `node scripts/beat-songs.mts 80s` checks one list.
+The songs are in `server/src/beatguess/songs.ts`, one line each. `node scripts/beat-songs.mts` checks that all of them have a clip, and `node scripts/beat-songs.mts 80s` checks one list.
 
 The clips are the 30-second previews that Deezer offers without an account, or Apple's where Deezer has none. The server fetches them during a game, so it needs access to the internet, and keeps them only until the next song.
 

@@ -16,8 +16,8 @@
       </header>
       <div class="cols" id="cols" hidden>
         <main>
-          <div class="shelf" id="shelf" role="group" aria-label="Game"></div>
-          <div class="story">
+          <div class="chosen">
+            <div class="cover" id="cover"></div>
             <div class="text">
               <h1 id="title"></h1>
               <p id="about"></p>
@@ -26,6 +26,7 @@
               <button class="btn go" type="button" id="start">Start game</button>
               <p class="wait" id="wait"></p>
             </div>
+            <button class="btn" type="button" id="change" aria-haspopup="dialog">Change game</button>
           </div>
           <div id="settings"></div>
         </main>
@@ -58,6 +59,16 @@
       </div>
     </section>
 
+    <dialog class="picker" id="picker" aria-labelledby="picker-title">
+      <div class="inside">
+        <div class="head">
+          <h2 id="picker-title">Choose a game</h2>
+          <button class="link" type="button" id="picker-close">Close</button>
+        </div>
+        <div class="filters" id="filters" role="group" aria-label="Kind of game"></div>
+        <div class="shelf" id="shelf"></div>
+      </div>
+    </dialog>
     <dialog id="member" aria-labelledby="member-name">
       <form method="dialog">
         <h2 id="member-name"></h2>

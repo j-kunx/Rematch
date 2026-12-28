@@ -15,7 +15,7 @@ Changed in December 2026:
 
 Written for this project. It follows the rules of [skribbl.io](https://skribbl.io/), but shares no code, words or pictures with it.
 
-## Beat Guessr
+## Beat Guess
 
 Written for this project. It contains no music, only a list of artists and titles. During a game the server fetches 30-second previews and covers from [Deezer](https://www.deezer.com/) or [Apple](https://music.apple.com/). They belong to their owners.
 
@@ -49,6 +49,10 @@ Written for this project. It follows the rules of the team duels in [GeoGuessr](
 ## Mini Golf
 
 Written for this project, with its own holes, drawings and rules. It is drawn with [three.js](https://threejs.org/) (MIT).
+
+## Curves, Blast, Tanks, Sketch Phone, Punchline, Imposter, Last Card, Stadt Land Fluss and Type Race
+
+Written for this project, with their own code, drawings, words and texts. Their rules follow well-known games: Achtung, die Kurve, Bomberman, ShellShock Live, Gartic Phone, Quiplash, Undercover, UNO, Stadt Land Fluss and TypeRacer. They share nothing else with them and are not connected to their makers.
 
 ## Fonts
 

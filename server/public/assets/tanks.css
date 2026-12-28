@@ -1,0 +1,383 @@
+/* Artillery. Colours, buttons and notices come from style.css. */
+.tanks {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100dvh;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+#view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+.idle #view {
+  cursor: default;
+}
+#sound,
+#zoom {
+  --key: var(--panel);
+  position: absolute;
+  z-index: 2;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+#zoom {
+  top: 3.9rem;
+}
+
+/* Wind, time and what to do, on top of the sky */
+#wind,
+#top {
+  position: absolute;
+  top: 0.6rem;
+  pointer-events: none;
+}
+#wind {
+  left: 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.75rem;
+  padding: 0 0.8rem;
+  border-radius: 9px;
+  background: var(--panel);
+  font-weight: 650;
+}
+#wind svg {
+  width: 1.9rem;
+}
+#wind .back {
+  transform: scaleX(-1);
+}
+#wind b {
+  min-width: 1.1rem;
+  font: 1.3rem/1 Bagel, sans-serif;
+}
+#top {
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  width: max-content;
+  max-width: calc(100% - 15rem);
+  text-align: center;
+  transform: translateX(-50%);
+}
+#clock {
+  min-width: 3.6rem;
+  padding: 0.15rem 0.7rem 0.25rem;
+  border-radius: 9px;
+  background: var(--panel);
+  font: 1.9rem/1.2 Bagel, sans-serif;
+}
+#clock.late {
+  background: var(--red);
+}
+#status,
+#note {
+  padding: 0.2rem 0.8rem;
+  border-radius: 9px;
+  background: var(--panel);
+  font-weight: 700;
+}
+#status {
+  font-size: 1.15rem;
+}
+#note {
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+#status:empty,
+#note:empty {
+  display: none;
+}
+
+/* Your tank */
+#controls {
+  display: grid;
+  grid-template: "weapons dials fire" auto "about dials fire" auto / minmax(0, 1fr) auto minmax(8rem, 12rem);
+  align-items: center;
+  gap: 0.25rem 1.6rem;
+  padding: 0.7rem max(1.2rem, env(safe-area-inset-right)) calc(0.8rem + env(safe-area-inset-bottom)) max(1.2rem, env(safe-area-inset-left));
+  background: var(--panel);
+}
+.watching #controls {
+  display: none;
+}
+.idle #weapons,
+.idle #dials {
+  opacity: 0.55;
+}
+#weapons {
+  grid-area: weapons;
+  display: flex;
+  gap: 0.4rem;
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#weapons button {
+  position: relative;
+  flex: none;
+  width: 3.2rem;
+  height: 3.2rem;
+  padding: 0.35rem;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: var(--page);
+}
+#weapons button[aria-checked="true"] {
+  border-color: #ffd04d;
+}
+#weapons small {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+#weapon {
+  grid-area: about;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#weapon b {
+  margin-right: 0.3rem;
+  color: var(--ink);
+}
+#dials {
+  grid-area: dials;
+  display: flex;
+  gap: 1.4rem;
+}
+.dial {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.dial .key {
+  --key: #4a4d56;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  touch-action: none;
+}
+.dial .value {
+  display: grid;
+  justify-items: center;
+  min-width: 3.4rem;
+  line-height: 1.2;
+}
+.dial .value > span:first-child {
+  color: var(--soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.dial b {
+  font: 1.6rem/1.15 Bagel, sans-serif;
+}
+.fuel {
+  width: 3.4rem;
+  height: 0.55rem;
+  margin: 0.45rem 0;
+  border-radius: 4px;
+  background: var(--page);
+  overflow: hidden;
+}
+.fuel i {
+  display: block;
+  height: 100%;
+  background: #ffd04d;
+}
+#fire {
+  grid-area: fire;
+  min-height: 3.6rem;
+  font: 1.6rem/1 Bagel, sans-serif;
+}
+
+/* Before and after */
+#overlay {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 1rem;
+  background: #1b1c1fb8;
+  text-align: center;
+}
+.card {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  width: min(34rem, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 1.6rem 1.5rem;
+  border-radius: 12px;
+  background: var(--page);
+  overflow-y: auto;
+}
+.card h1 {
+  font: 2.6rem/1.1 Bagel, sans-serif;
+  letter-spacing: normal;
+}
+.card p {
+  color: var(--soft);
+  font-weight: 600;
+}
+.winners {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem;
+}
+.winners svg {
+  width: clamp(3.5rem, 12vw, 6.5rem);
+}
+.card h2 {
+  margin-top: 0.6rem;
+}
+.card ol {
+  width: min(100%, 24rem);
+  padding: 0;
+  list-style: none;
+}
+.card li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--panel);
+  text-align: left;
+}
+.card li i {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+}
+.card li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1080px) {
+  #controls {
+    grid-template: "weapons weapons" auto "about about" auto "dials fire" auto / auto minmax(6rem, 1fr);
+    gap: 0.35rem 1.2rem;
+  }
+  #fire {
+    justify-self: end;
+    width: min(100%, 14rem);
+    min-height: 3.1rem;
+  }
+}
+@media (max-width: 700px) {
+  #controls {
+    grid-template: "weapons" auto "about" auto "dials" auto "fire" auto / minmax(0, 1fr);
+    gap: 0.45rem;
+    padding: 0.5rem 0.7rem calc(0.7rem + env(safe-area-inset-bottom));
+  }
+  #dials {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .dial {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem;
+  }
+  .dial .value {
+    grid-area: 1 / 1 / 2 / 3;
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    height: 1.5rem;
+  }
+  .dial .key {
+    width: 100%;
+    height: 2.75rem;
+  }
+  .dial .key svg {
+    width: 1.4rem;
+    margin: auto;
+  }
+  .dial b {
+    font-size: 1.25rem;
+  }
+  .fuel {
+    width: 2.6rem;
+    margin: 0;
+  }
+  #fire {
+    width: 100%;
+    min-height: 2.9rem;
+    font-size: 1.4rem;
+  }
+  #weapons button {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+  #weapon {
+    font-size: 0.875rem;
+  }
+  #status {
+    font-size: 1rem;
+  }
+  #note {
+    font-size: 0.85rem;
+  }
+  #wind span {
+    display: none;
+  }
+  #top {
+    max-width: calc(100% - 13.5rem);
+  }
+  .card h1 {
+    font-size: 2rem;
+  }
+}
+/* Phones on their side */
+@media (max-height: 480px) and (min-width: 701px) {
+  #weapon {
+    display: none;
+  }
+  #controls {
+    grid-template: "weapons dials fire" auto / minmax(3.2rem, 1fr) auto minmax(5rem, auto);
+    gap: 0.6rem;
+    padding-block: 0.35rem;
+  }
+  #dials {
+    gap: 0.5rem;
+  }
+  .dial .value {
+    min-width: 2.8rem;
+  }
+  #clock {
+    font-size: 1.4rem;
+  }
+}
+@media (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+}

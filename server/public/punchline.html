@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Punchline on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/punchline.css" />
+    <script src="/assets/punchline-game.js" type="module"></script>
+  </head>
+  <body class="punchline">
+    <div id="curtain" aria-hidden="true"></div>
+    <div id="top">
+      <p id="round"></p>
+      <p id="clock" role="timer" hidden></p>
+      <button class="key" type="button" id="sound"></button>
+    </div>
+    <main id="stage" aria-live="polite"></main>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

@@ -1,0 +1,690 @@
+/* The word game with someone who does not know the word. Colours, buttons and dialogs come from style.css. */
+.imposter {
+  --paper: #fff6df;
+  --mark: #ffd04d;
+  display: grid;
+  grid-template: "top top" auto "table chat" minmax(0, 1fr) "bar chat" auto / minmax(0, 1fr) auto;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* The slip with the word, what happens now, and the time */
+#top {
+  grid-area: top;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 1.4rem;
+  min-height: 6.4rem;
+  padding: 0.7rem 0.8rem 0.7rem 1.4rem;
+  background: var(--panel);
+}
+#status {
+  grid-column: 2;
+}
+#status small {
+  color: var(--soft);
+  font-size: 1rem;
+  font-weight: 600;
+}
+#task {
+  font: 2rem/1.15 Bagel, sans-serif;
+  letter-spacing: normal;
+}
+.mine #task {
+  color: var(--mark);
+}
+#clock {
+  min-width: 2.4ch;
+  font: 2.6rem/1 Bagel, sans-serif;
+  text-align: center;
+}
+#clock.late {
+  color: var(--alert);
+}
+#sound {
+  --key: var(--page);
+  grid-column: 4;
+  align-self: start;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.slip {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.paper {
+  position: relative;
+  min-width: 13rem;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--page);
+  text-align: center;
+  transform: rotate(-1.2deg);
+}
+.front {
+  display: grid;
+  align-content: center;
+  min-height: 4.8rem;
+  padding: 0.5rem 1.2rem 0.6rem;
+}
+.front small,
+.word-card small {
+  color: #6d6350;
+  font-weight: 600;
+}
+.front strong,
+.word-card strong {
+  font: 1.9rem/1.1 Bagel, sans-serif;
+  overflow-wrap: anywhere;
+}
+.front .long,
+.word-card .long {
+  font-size: 1.35rem;
+}
+/* The upper half is folded over the word */
+.cover-up {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: 4px;
+  background: #e9dcc0;
+  color: var(--page);
+  font-weight: 700;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.cover-up::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 50%;
+  border-top: 2px dashed #cbbb97;
+  transform: translateY(-1.3rem);
+}
+.folded .front {
+  visibility: hidden;
+}
+.open .front {
+  visibility: visible;
+}
+.open .cover-up {
+  opacity: 0;
+}
+
+/* Players */
+#table {
+  grid-area: table;
+  min-height: 0;
+  overflow: auto;
+}
+/* The script sets --face and --columns, so that everyone fits and the space is used. */
+#players {
+  --gap: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  min-height: 100%;
+  padding: 1.2rem 1.4rem;
+}
+#players.crowded {
+  --gap: 0.5rem;
+}
+#players > li {
+  position: relative;
+  display: grid;
+  flex: 1 1 calc((100% - (var(--columns) - 1) * var(--gap)) / var(--columns) - 1px);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: center;
+  transition: opacity 160ms;
+}
+#players .face {
+  width: var(--face);
+  margin: 0;
+}
+#players .name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 1.15rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#players .you .name {
+  color: var(--logo);
+}
+#players small {
+  min-height: 1.4em;
+  color: var(--soft);
+}
+#players .gone .face,
+#players .dim {
+  opacity: 0.4;
+}
+#players .turn,
+#players .picked {
+  border-color: var(--mark);
+}
+#players .accused {
+  border-color: var(--red);
+  animation: shake 420ms 700ms;
+}
+#players .tied {
+  border-color: var(--soft);
+}
+.order,
+.check {
+  position: absolute;
+  top: 0.5rem;
+  min-width: 1.7rem;
+  color: var(--soft);
+  font: 1.2rem/1.7rem Bagel, sans-serif;
+}
+.order {
+  left: 0.6rem;
+}
+.turn .order {
+  color: var(--mark);
+}
+.check {
+  right: 0.6rem;
+  width: 1.5rem;
+  min-width: 0;
+  color: #8fd694;
+}
+.hints {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  min-height: 2.3rem;
+  margin-top: 0.35rem;
+  padding: 0;
+  list-style: none;
+}
+.hints li {
+  max-width: 100%;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 1.15rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+  animation: pop 180ms ease-out;
+}
+.hints .none {
+  background: none;
+  color: var(--soft);
+  font-weight: 500;
+}
+.hints .thinking {
+  background: var(--page);
+  color: var(--mark);
+}
+.crowded .hints li {
+  padding: 0.1rem 0.5rem;
+  font-size: 1rem;
+}
+.pick-one {
+  position: absolute;
+  inset: -3px;
+  border-radius: 12px;
+}
+.pick-one:hover {
+  box-shadow: inset 0 0 0 3px var(--soft);
+}
+.pick-one[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px var(--mark);
+}
+/* Everyone who voted for this person points up at them */
+.pins {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem;
+}
+/* Has its place before the votes are shown, so that the cards stay as they are */
+[data-phase]:not([data-phase="hint"]) .pins {
+  min-height: 3.2rem;
+  padding-top: 0.6rem;
+}
+.pin {
+  position: relative;
+  width: 2.6rem;
+  padding: 0.15rem;
+  border-radius: 7px;
+  background: var(--red);
+  animation: pin 260ms ease-out backwards;
+}
+.pin::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: calc(50% - 0.45rem);
+  border: 0.45rem solid transparent;
+  border-top: 0;
+  border-bottom-color: var(--red);
+}
+.crowded .pin {
+  width: 1.9rem;
+}
+.pins.heap .pin {
+  width: 1.4rem;
+  padding: 0.1rem;
+  border-radius: 5px;
+}
+.heap .pin::before {
+  content: none;
+}
+.disguised {
+  position: relative;
+  display: block;
+}
+.disguised svg:last-child {
+  position: absolute;
+  top: -8%;
+  left: 0;
+}
+
+/* Word, result and winners */
+#sheet {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2rem 4rem;
+  min-height: 100%;
+  padding: 1.5rem 1.4rem;
+}
+#sheet > * {
+  flex: 1 1 26rem;
+  align-self: center;
+  min-width: 0;
+}
+.center {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 0.7rem;
+  text-align: center;
+}
+.center h2 {
+  font: 2.8rem/1.1 Bagel, sans-serif;
+}
+.center p {
+  max-width: 34rem;
+  font-size: 1.2rem;
+}
+.deal .slip {
+  flex-direction: column;
+  margin-bottom: 0.8rem;
+}
+.deal .paper {
+  min-width: min(26rem, 84vw);
+}
+.deal .front {
+  min-height: 11rem;
+  padding-inline: 1.6rem;
+}
+.deal .front small {
+  font-size: 1.2rem;
+}
+.deal .front strong {
+  font-size: 3.6rem;
+}
+.deal .front .long {
+  font-size: 2.5rem;
+}
+.portraits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem 1.6rem;
+}
+.portraits figure {
+  width: 12rem;
+  margin: 0;
+}
+.portraits figure > * {
+  margin-inline: auto;
+}
+.portraits figure > svg,
+.portraits .disguised {
+  width: 11rem;
+}
+.portraits figcaption {
+  margin-top: 0.3rem;
+  color: var(--soft);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9rem;
+}
+.word-card {
+  display: grid;
+  align-content: center;
+  min-width: 13rem;
+  padding: 0.6rem 1.4rem 0.8rem;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--page);
+}
+.word-card:nth-child(2) {
+  background: #e9dcc0;
+}
+.scores h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.1rem;
+}
+.board {
+  columns: 20rem;
+  column-gap: 1rem;
+}
+.board li {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr) auto 2.4rem;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 9px;
+  background: var(--panel);
+  break-inside: avoid;
+}
+.board b {
+  font: 1.5rem/1 Bagel, sans-serif;
+  text-align: right;
+}
+.board .you .who {
+  color: var(--logo);
+}
+.who {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plus {
+  color: #8fd694;
+  font-weight: 750;
+}
+.mini {
+  flex: none;
+}
+
+/* Chat */
+#chat {
+  grid-area: chat;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: clamp(18rem, 24vw, 30rem);
+  min-height: 0;
+  border-left: 2px solid var(--panel);
+}
+#lines {
+  min-height: 0;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  overflow: auto;
+  list-style: none;
+}
+#lines:empty::before {
+  content: attr(data-empty);
+  color: var(--soft);
+}
+#lines li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+}
+#lines p {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+#lines .you b {
+  color: var(--logo);
+}
+#say {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem calc(0.9rem + env(safe-area-inset-bottom));
+}
+#line,
+#text {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.8rem;
+  border: 2px solid var(--line);
+  border-radius: 9px;
+  background: var(--page);
+}
+
+/* What you can do */
+#bar {
+  grid-area: bar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1.2rem;
+  padding: 0.8rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  background: var(--panel);
+}
+#answer {
+  display: flex;
+  gap: 0.7rem;
+  width: min(100%, 38rem);
+}
+#text {
+  border-color: var(--mark);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+#note {
+  color: var(--soft);
+  font-weight: 600;
+}
+#note.error {
+  color: var(--alert);
+}
+#note:empty {
+  display: none;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.7);
+  }
+}
+@keyframes pin {
+  from {
+    opacity: 0;
+    transform: translateY(1.6rem);
+  }
+}
+@keyframes shake {
+  25%,
+  75% {
+    transform: translateX(-0.35rem);
+  }
+  50% {
+    transform: translateX(0.35rem);
+  }
+}
+
+/* Very wide windows */
+@media (min-width: 1500px) and (min-height: 800px) {
+  #players:not(.crowded) .hints li {
+    font-size: 1.4rem;
+  }
+  .portraits figure,
+  .portraits figure > svg,
+  .portraits .disguised {
+    width: 17rem;
+  }
+}
+
+/* Phones: the slip on top, then the table, the chat below */
+@media (max-width: 860px) {
+  .imposter {
+    grid-template: "top" auto "table" minmax(0, 1fr) "chat" auto "bar" auto / minmax(0, 1fr);
+  }
+  .chatting[data-phase="talk"] {
+    grid-template-rows: auto minmax(0, 1.2fr) minmax(8.5rem, 1fr) auto;
+  }
+  #top {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.4rem 0.7rem;
+    min-height: 0;
+    padding: 0.6rem 0.7rem;
+  }
+  #slip {
+    grid-column: 1 / -1;
+  }
+  #status {
+    grid-column: 1;
+  }
+  #sound {
+    grid-column: 3;
+    align-self: center;
+  }
+  #slip .slip {
+    justify-content: space-between;
+  }
+  #slip .paper {
+    flex: 1;
+    min-width: 0;
+    transform: none;
+  }
+  #slip .front {
+    min-height: 3.6rem;
+    padding: 0.3rem 0.8rem 0.4rem;
+  }
+  #slip .front strong {
+    font-size: 1.5rem;
+  }
+  #slip .front .long {
+    font-size: 1.15rem;
+  }
+  #task {
+    font-size: 1.25rem;
+  }
+  #status small {
+    font-size: 0.9rem;
+  }
+  #clock {
+    font-size: 1.9rem;
+  }
+  #players {
+    --gap: 0.5rem;
+    padding: 0.6rem 0.7rem;
+  }
+  #players > li {
+    padding: 0.3rem;
+  }
+  [data-phase]:not([data-phase="hint"]) .pins {
+    min-height: 2rem;
+    padding-top: 0.4rem;
+  }
+  #players .name {
+    font-size: 1rem;
+  }
+  [data-phase="talk"] #players > li {
+    grid-template-columns: var(--face) minmax(0, 1fr);
+    align-content: center;
+    justify-items: start;
+    column-gap: 0.4rem;
+    text-align: left;
+  }
+  [data-phase="talk"] #players .face {
+    grid-row: 1 / span 2;
+  }
+  [data-phase="talk"] #players :is(small, .pins) {
+    display: none;
+  }
+  [data-phase="talk"] .check {
+    top: 0.2rem;
+    right: 0.3rem;
+    width: 1.1rem;
+  }
+  [data-phase="talk"] .hints {
+    justify-content: start;
+  }
+  .hints {
+    min-height: 1.8rem;
+    margin-top: 0.1rem;
+    gap: 0.25rem;
+  }
+  .hints li {
+    padding: 0.1rem 0.5rem;
+    font-size: 1rem;
+  }
+  .pin {
+    width: 1.5rem;
+  }
+  #chat {
+    width: auto;
+    border: 0;
+    border-top: 2px solid var(--panel);
+  }
+  /* Votes and results need the room */
+  body:not([data-phase="talk"]) #chat {
+    display: none;
+  }
+  #lines {
+    padding-block: 0.4rem;
+  }
+  #say {
+    padding: 0.4rem 0.7rem 0.6rem;
+  }
+  #bar {
+    padding: 0.6rem 0.7rem calc(0.8rem + env(safe-area-inset-bottom));
+  }
+  #sheet {
+    gap: 1.2rem;
+    padding: 1rem 0.8rem;
+  }
+  #sheet > * {
+    flex-basis: 100%;
+  }
+  .center h2 {
+    font-size: 2rem;
+  }
+  .center p {
+    font-size: 1.05rem;
+  }
+  .deal .front {
+    min-height: 9rem;
+  }
+  .deal .front strong {
+    font-size: 2.6rem;
+  }
+  .deal .front .long {
+    font-size: 1.8rem;
+  }
+  .portraits figure,
+  .portraits figure > svg,
+  .portraits .disguised {
+    width: 8rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .imposter * {
+    animation: none !important;
+  }
+}

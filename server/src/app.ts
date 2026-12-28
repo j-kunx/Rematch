@@ -4,9 +4,9 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { attachBeatGuessr, type LoadTrack } from "./beatguessr/index.ts";
-import { loadTrack } from "./beatguessr/previews.ts";
-import { changeBeatGuessr } from "./beatguessr/settings.ts";
+import { attachBeatGuess, type LoadTrack } from "./beatguess/index.ts";
+import { loadTrack } from "./beatguess/previews.ts";
+import { changeBeatGuess } from "./beatguess/settings.ts";
 import type { Config } from "./config.ts";
 import { countryAreas, countryMap } from "./geobingo/countries.ts";
 import { attachGolf } from "./golf/index.ts";
@@ -20,7 +20,9 @@ import { areaCodes } from "./geoduel/places.ts";
 import { changeGeoDuel } from "./geoduel/settings.ts";
 import { attachLuegen } from "./luegen/index.ts";
 import { changeLuegen } from "./luegen/settings.ts";
-import { GAMES, Rooms, teamsOf, type GameId, type Room } from "./rooms.ts";
+import { attachGame, type GameModule } from "./module.ts";
+import { MODULE_IDS, MODULES, type ModuleId } from "./modules.ts";
+import { GAMES, isModule, Rooms, teamsOf, type GameId, type Room } from "./rooms.ts";
 import { attachPoker } from "./poker/index.ts";
 import { changePoker } from "./poker/settings.ts";
 import { attachScribble } from "./scribble/index.ts";
@@ -55,11 +57,11 @@ const GEOBINGO_CSP = [
   "frame-ancestors 'self'",
 ].join("; ");
 
-/** `loadMusic` finds the clips for Beat Guessr. Tests bring their own. */
+/** `loadMusic` finds the clips for Beat Guess. Tests bring their own. */
 export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
   const app = express();
   const server = http.createServer(app);
-  server.setMaxListeners(30); // Every game adds its own
+  server.setMaxListeners(60); // Every game adds its own
   const sessions = new Sessions(config);
   const gameEvents = (game: GameId) => ({
     kick(code: string, id: string): boolean {
@@ -81,14 +83,16 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
     },
   });
   const scribble = attachScribble(server, sessions, gameEvents("scribble"));
-  const beatguessr = attachBeatGuessr(server, sessions, gameEvents("beatguessr"), loadMusic);
+  const beatguess = attachBeatGuess(server, sessions, gameEvents("beatguess"), loadMusic);
   const fuse = attachFuse(server, sessions, gameEvents("fuse"));
   const golf = attachGolf(server, sessions, gameEvents("golf"));
   const luegen = attachLuegen(server, sessions, gameEvents("luegen"));
   const poker = attachPoker(server, sessions, gameEvents("poker"));
   const wordhints = attachWordhints(server, sessions);
   const geoduel = attachGeoDuel(server, config.googleMapsKey, sessions, gameEvents("geoduel"));
-  const games = { geobingo, scribble, beatguessr, fuse, golf, wordhints, geoduel, luegen, poker };
+  const more = Object.fromEntries(MODULE_IDS.map((id) =>
+    [id, attachGame(MODULES[id] as GameModule<any>, server, sessions, gameEvents(id))])) as Record<ModuleId, ReturnType<typeof attachGame<any>>>;
+  const games = { ...more, geobingo, scribble, beatguess, fuse, golf, wordhints, geoduel, luegen, poker };
   const rooms = new Rooms({
     created: (room, host) => geobingo.open(room.code, host, room.language),
     joined(room, person) {
@@ -108,7 +112,18 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
     },
     lobby(room, isHost) {
       if (room.game === "geobingo") return geobingo.lobby(room.code);
-      if (room.game === "beatguessr") return { ...room.beatguessr, points: beatguessr.points(room.code) };
+      if (isModule(room.game)) {
+        const module: GameModule<any> = MODULES[room.game];
+        const settings = room.more[room.game];
+        const teams = teamsOf(room);
+        fillTeams(room.teams, room.members.keys(), teams);
+        return {
+          ...(module.view?.(settings, isHost) ?? settings),
+          ...(teams && { picks: Object.fromEntries(room.teams) }),
+          points: more[room.game].points(room.code),
+        };
+      }
+      if (room.game === "beatguess") return { ...room.beatguess, points: beatguess.points(room.code) };
       if (room.game === "fuse") return { ...room.fuse, points: fuse.points(room.code) };
       if (room.game === "golf") {
         fillTeams(room.teams, room.members.keys(), room.golf.teams);
@@ -235,13 +250,14 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
     res.setHeader("Set-Cookie", sessions.cookieFor(session));
     geobingo.rename(session.id, name);
     scribble.update(session);
-    beatguessr.update(session);
+    beatguess.update(session);
     fuse.update(session);
     wordhints.update(session);
     luegen.update(session);
     poker.update(session);
     golf.update(session);
     geoduel.update(session);
+    for (const game of Object.values(more)) game.update(session);
     rooms.updatePerson(session);
     res.json(me(session));
   });
@@ -327,7 +343,8 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
   roomAction("settings", (room, body) => {
     if (room.playing) return "End the current game first.";
     if (room.game === "geobingo") return geobingo.change(room.code, body);
-    if (room.game === "beatguessr") return changeBeatGuessr(room.beatguessr, body);
+    if (isModule(room.game)) return (MODULES[room.game] as GameModule<any>).change(room.more[room.game], body);
+    if (room.game === "beatguess") return changeBeatGuess(room.beatguess, body);
     if (room.game === "luegen") return changeLuegen(room.luegen, body);
     if (room.game === "poker") return changePoker(room.poker, body);
     if (room.game === "wordhints") return changeWordhints(room.wordhints, body);
@@ -351,8 +368,10 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
     fillTeams(room.teams, room.members.keys(), teamsOf(room));
     const error = room.game === "geobingo"
       ? geobingo.start(room.code, people, room.host)
-      : room.game === "beatguessr"
-        ? beatguessr.start(room.code, people, room.beatguessr)
+      : isModule(room.game)
+        ? more[room.game].start(room.code, people, room.host, room.language, room.more[room.game], room.teams)
+      : room.game === "beatguess"
+        ? beatguess.start(room.code, people, room.beatguess)
       : room.game === "luegen"
         ? luegen.start(room.code, people, room.luegen)
       : room.game === "poker"
@@ -399,7 +418,7 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
     app.get(`/fonts/${name}.woff2`, (_req, res) => res.sendFile(target, { maxAge: "30d" }));
   }
   // Games run in a frame on the room page, which is part of this site.
-  app.use(["/geobingo", "/scribble", "/beatguessr", "/fuse", "/golf", "/wordhints", "/geoduel", "/luegen", "/poker"], (_req, res, next) => {
+  app.use(["/geobingo", "/scribble", "/beatguess", "/fuse", "/golf", "/wordhints", "/geoduel", "/luegen", "/poker", ...MODULE_IDS.map((id) => `/${id}`)], (_req, res, next) => {
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
     next();
   });
@@ -435,15 +454,15 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
     res.sendFile(path.join(publicDir, "geoduel.html"));
   });
 
-  // --- Beat Guessr ---
-  app.get("/beatguessr/media/:name", requireSession, (req, res) => {
-    const file = beatguessr.file(String(req.params.name));
+  // --- Beat Guess ---
+  app.get("/beatguess/media/:name", requireSession, (req, res) => {
+    const file = beatguess.file(String(req.params.name));
     if (!file) return void res.status(404).send("Page not found.");
     res.set("Cache-Control", "no-store").type(file.type).send(file.body);
   });
 
   // --- All games that need nothing but this site ---
-  for (const game of ["scribble", "beatguessr", "fuse", "golf", "wordhints", "luegen", "poker"]) {
+  for (const game of ["scribble", "beatguess", "fuse", "golf", "wordhints", "luegen", "poker", ...MODULE_IDS]) {
     app.get(`/${game}/`, requireSession, (_req, res) => {
       res.setHeader("Content-Security-Policy", HUB_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
       res.setHeader("Cache-Control", "no-store");
@@ -466,5 +485,5 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
     socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
   });
 
-  return { server, poker, luegen, geoduel, wordhints, scribble, beatguessr, fuse, golf, geobingo, rooms, sessions };
+  return { server, more, poker, luegen, geoduel, wordhints, scribble, beatguess, fuse, golf, geobingo, rooms, sessions };
 }

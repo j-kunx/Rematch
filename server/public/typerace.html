@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Type Race on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/typerace.css" />
+    <script src="/assets/typerace-game.js" type="module"></script>
+  </head>
+  <body class="typerace">
+    <button class="key" type="button" id="sound"></button>
+    <div class="top"><b id="race"></b> <span id="note"></span></div>
+    <main id="track">
+      <ul id="lanes"></ul>
+      <div id="start" hidden>
+        <div id="light" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div><b id="count" role="timer"></b><p id="rules"></p></div>
+      </div>
+    </main>
+    <section id="desk">
+      <p class="stat" id="speed"><b>0</b> <span></span></p>
+      <form id="typing" autocomplete="off">
+        <p id="text"></p>
+        <input id="field" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" data-gramm="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
+        <p id="hint" role="status"></p>
+      </form>
+      <p class="stat" id="place"><b></b> <span></span></p>
+    </section>
+    <div id="overlay" hidden></div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

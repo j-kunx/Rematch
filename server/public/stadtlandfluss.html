@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Stadt Land Fluss on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/stadtlandfluss.css" />
+    <script src="/assets/stadtlandfluss-game.js" type="module"></script>
+  </head>
+  <body class="slf">
+    <header id="top" hidden>
+      <b id="letter" class="tile"></b>
+      <div>
+        <p id="round"></p>
+        <h1 id="title" aria-live="polite"></h1>
+      </div>
+      <b id="clock" role="timer"></b>
+      <i id="time" aria-hidden="true"></i>
+    </header>
+    <button class="key" type="button" id="sound"></button>
+    <main id="main">
+      <section id="draw" hidden></section>
+      <form id="sheet" class="paper" autocomplete="off" hidden></form>
+      <section id="review" hidden></section>
+      <section id="scores" hidden></section>
+      <section id="end" hidden></section>
+    </main>
+    <footer id="foot" hidden>
+      <ul id="players"></ul>
+      <div id="buttons">
+        <button class="link" type="button" id="second"></button>
+        <button class="btn go" type="button" id="first"></button>
+      </div>
+    </footer>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

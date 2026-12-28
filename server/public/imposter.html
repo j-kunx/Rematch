@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Imposter on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/imposter.css" />
+    <script src="/assets/imposter-game.js" type="module"></script>
+  </head>
+  <body class="imposter">
+    <div id="top">
+      <div id="slip"></div>
+      <div id="status">
+        <small id="round"></small>
+        <h1 id="task" aria-live="polite"></h1>
+      </div>
+      <b id="clock" role="timer" hidden></b>
+      <button class="key" type="button" id="sound"></button>
+    </div>
+    <main id="table">
+      <ul id="players"></ul>
+      <section id="sheet" hidden></section>
+    </main>
+    <aside id="chat" hidden>
+      <ol id="lines" role="log"></ol>
+      <form id="say" autocomplete="off">
+        <input id="line" type="text" maxlength="200" autocomplete="off" enterkeyhint="send" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
+        <button class="btn" id="send"></button>
+      </form>
+    </aside>
+    <div id="bar" hidden>
+      <form id="answer" autocomplete="off" hidden>
+        <input id="text" type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-labelledby="task" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
+        <button class="btn go" id="give"></button>
+      </form>
+      <button class="btn go" type="button" id="act" hidden></button>
+      <p id="note" role="status"></p>
+    </div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>
