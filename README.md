@@ -76,7 +76,7 @@ Rooms show games in a frame. The older games are connected one by one in `server
 
 ## Add a hole to Mini Golf
 
-Holes are plain data in `server/src/golf/courses.ts`. `node scripts/golf-solve.mts both 60 "Hole name"` plays a hole by trial and error. It shows whether it can be finished, in how many strokes, and which shots go in at once.
+Holes are plain data in `server/src/golf/courses.ts`. `node scripts/golf-solve.mts all 60 "Hole name"` plays a hole by trial and error. It shows whether it can be finished, in how many strokes, and which shots go in at once.
 
 ## Change the dictionary
 

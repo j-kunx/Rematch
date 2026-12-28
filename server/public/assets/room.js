@@ -1,8 +1,9 @@
 import { api } from "./api.js";
-import { cover, freeSeat } from "./art.js";
+import { freeSeat } from "./art.js";
 import { avatarSaver, bust, characterMaker } from "./character.js";
 import { games, groups } from "./games.js";
 import { lobbyFor } from "./lobbies.js";
+import { scene } from "./scenes.js";
 
 const $ = (id) => document.getElementById(id);
 const code = location.pathname.split("/")[2].toUpperCase();
@@ -113,11 +114,13 @@ function buildPicker() {
     button.setAttribute("aria-label", `${game.name}: ${game.short}`);
     const art = document.createElement("span");
     art.className = "cover";
-    art.append(cover(id));
+    art.append(scene(id));
+    const name = document.createElement("b");
+    name.textContent = game.name;
     const short = document.createElement("span");
     short.className = "short";
     short.textContent = game.short;
-    button.append(art, short);
+    button.append(art, name, short);
     button.addEventListener("click", () => {
       $("picker").close();
       if (state.game !== id) act("choose", { game: id });
@@ -157,7 +160,7 @@ function render() {
     shownGame = state.game;
     lobby = lobbyFor(state.game, act, site);
     $("settings").replaceChildren(...lobby.elements);
-    $("cover").replaceChildren(cover(state.game));
+    $("cover").replaceChildren(scene(state.game));
   }
   lobby.show(state.lobby, isHost, state.language, state);
   setText($("title"), isHost ? game.name : `${hostName} picked ${game.name}`);

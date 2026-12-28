@@ -48,7 +48,7 @@ Written for this project. It follows the rules of the team duels in [GeoGuessr](
 
 ## Mini Golf
 
-Written for this project, with its own holes, drawings and rules. It is drawn with [three.js](https://threejs.org/) (MIT).
+Written for this project, with its own holes, drawings and rules. How the ball rolls and bounces is tuned to feel like [Golf With Your Friends](https://en.wikipedia.org/wiki/Golf_With_Your_Friends), but it shares no code, models, courses or sounds with it. It is drawn with [three.js](https://threejs.org/) (MIT).
 
 ## Curves, Blast, Tanks, Sketch Phone, Punchline, Imposter, Last Card, Stadt Land Fluss and Type Race
 

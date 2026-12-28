@@ -1,7 +1,6 @@
 import { api } from "./api.js";
-import { cover } from "./art.js";
-import { avatarSaver, characterMaker } from "./character.js";
-import { games } from "./games.js";
+import { avatarSaver, bust, characterMaker } from "./character.js";
+import { crowd } from "./scenes.js";
 
 const $ = (id) => document.getElementById(id);
 let savedName = "";
@@ -17,24 +16,16 @@ const attempt = (errorId, action) => async (event) => {
   }
 };
 
-for (const [id, game] of Object.entries(games)) {
-  const item = document.createElement("li");
-  item.id = `game-${id}`;
-  const name = document.createElement("h3");
-  name.className = "cover";
-  name.setAttribute("aria-label", game.name);
-  name.append(cover(id));
-  const about = document.createElement("p");
-  about.textContent = game.about;
-  item.append(name, about);
-  $("games").append(item);
-}
+const { picture, mine, show: showInCrowd } = crowd();
+$("crowd").append(picture);
 
-function show(me) {
-  savedName = me.name;
-  $("nick").value = me.name;
-  $("save").hidden = true;
-  if (me.sourceUrl) $("source").href = me.sourceUrl;
+function showName(name) {
+  savedName = name;
+  $("name").textContent = name;
+}
+function showAvatar(avatar) {
+  $("portrait").replaceChildren(bust(avatar));
+  showInCrowd(avatar);
 }
 
 $("create").addEventListener("click", attempt("create-error", async () => {
@@ -64,20 +55,25 @@ $("join").addEventListener("submit", attempt("join-error", async () => {
 }));
 const noRoom = (code) => `There is no room with the code ${code}.`;
 
-$("nick").addEventListener("input", () => {
-  $("save").hidden = $("nick").value.trim() === savedName;
-  $("saved").textContent = "";
-});
+// --- Your name and character. The character saves itself, the name saves with the button. ---
+function openMe() {
+  if (!maker) return;
+  $("nick").value = savedName;
+  $("name-error").textContent = "";
+  $("me").showModal();
+}
+$("account").addEventListener("click", openMe);
+mine.addEventListener("click", openMe);
 $("rename").addEventListener("submit", attempt("name-error", async () => {
-  if ($("save").hidden) return;
   await saver.done();
-  show(await api("me", { name: $("nick").value, avatar: maker?.get() }));
-  localStorage.setItem("name", savedName);
-  $("nick").focus();
-  $("saved").textContent = "Nickname saved.";
+  if ($("nick").value.trim() !== savedName) {
+    showName((await api("me", { name: $("nick").value, avatar: maker.get() })).name);
+    localStorage.setItem("name", savedName);
+  }
+  $("me").close();
 }));
 
-$("logout").addEventListener("click", attempt("message", async () => {
+$("logout").addEventListener("click", attempt("name-error", async () => {
   await api("logout", {});
   location.replace("/");
 }));
@@ -93,6 +89,12 @@ sessionStorage.removeItem("message");
 let maker;
 const saver = avatarSaver((error) => ($("name-error").textContent = error.message));
 api("me").then((me) => {
-  show(me);
-  maker = characterMaker($("character"), me.avatar, saver.save);
+  if (me.sourceUrl) $("source").href = me.sourceUrl;
+  showName(me.name);
+  showAvatar(me.avatar);
+  maker = characterMaker($("character"), me.avatar, (avatar) => {
+    showAvatar(avatar);
+    saver.save(avatar);
+  });
+  $("account").hidden = false;
 }, (error) => ($("message").textContent = error.message));

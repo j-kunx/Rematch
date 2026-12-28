@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const COURSE_CHOICES = ["allotment", "dockside", "both"] as const;
+export const COURSE_CHOICES = ["allotment", "dockside", "summit", "all"] as const;
 /** How a team's score comes about. best: its best player counts. average: everyone counts. shared: one ball, in turns. */
 export const FORMATS = ["best", "average", "shared"] as const;
 export type Format = (typeof FORMATS)[number];
@@ -19,7 +19,7 @@ export type GolfSettings = {
   bump: boolean;
 };
 
-export const defaultGolf = (): GolfSettings => ({ course: "allotment", teams: 0, format: "best", seconds: 120, limit: 10, bump: true });
+export const defaultGolf = (): GolfSettings => ({ course: "allotment", teams: 0, format: "best", seconds: 120, limit: 12, bump: true });
 
 const schema = z.strictObject({
   course: z.enum(COURSE_CHOICES),

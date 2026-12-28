@@ -101,15 +101,11 @@ header {
   gap: 2.25rem;
   align-items: start;
 }
-.quiet {
-  color: var(--soft);
-}
 .error {
   color: var(--alert);
   font-weight: 600;
 }
 .error:empty,
-.quiet:empty,
 .message:empty {
   display: none;
 }
@@ -162,11 +158,15 @@ header {
   box-shadow: inset 0 1px 0 var(--red-light);
 }
 
-/* Game covers */
+/* Game pictures */
 .cover {
   display: block;
-  border-radius: 12px;
+  aspect-ratio: 1.28;
+  border-radius: 14px;
   overflow: hidden;
+}
+.cover svg {
+  height: 100%;
 }
 
 /* The ticket: a red stub and a panel, with notches punched where they meet */
@@ -269,10 +269,6 @@ header {
 .secret {
   -webkit-text-security: disc;
 }
-.row {
-  display: flex;
-  gap: 0.6rem;
-}
 .field ~ p {
   margin-top: 0.7rem;
 }
@@ -349,33 +345,118 @@ dialog .maker {
 }
 
 /* Home */
-.intro {
-  max-width: 27rem;
-  margin: 0.2rem 0 1.1rem;
-  color: var(--soft);
+.home {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--red);
+  color: #fff;
 }
-main > .error {
-  margin-top: 0.9rem;
+.home header {
+  justify-content: end;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 1.1rem max(1.75rem, env(safe-area-inset-right)) 1.1rem max(1.75rem, env(safe-area-inset-left));
 }
-main > h2 {
-  margin: 2.2rem 0 0.8rem;
+.home > :not(dialog) :focus-visible {
+  outline-color: #fff;
 }
-.games {
+.account {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  font-weight: 700;
+}
+.account .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.portrait {
+  flex: none;
+  width: 2.75rem;
+  padding: 0.15rem;
+  border-radius: 9px;
+  background: #a92a15;
+}
+.home main {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1.5rem 1.1rem;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1vh 1.1rem 1.5rem;
+  text-align: center;
 }
-.games h3 {
-  margin-bottom: 0.6rem;
+.home .message {
+  margin: 0;
+  background: #a92a15;
 }
-.games p {
-  color: var(--soft);
+.home main .error {
+  color: #fff;
 }
-footer {
+.home .logo {
+  color: #fff;
+  font-size: clamp(4.6rem, 12vw, 9rem);
+}
+.start {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.75rem;
-  margin-top: 2.5rem;
+  justify-content: center;
+  align-items: end;
+  gap: 1.1rem 2rem;
+  margin-top: 0.4rem;
+}
+.start .btn {
+  --edge: #701708;
+  height: 3.2rem;
+  background: #a92a15;
+  color: #fff;
+}
+#create {
+  height: 3.6rem;
+  padding-inline: 1.7rem;
+  background: #fff;
+  color: #a92a15;
+  font-size: 1.3rem;
+}
+#join {
+  display: grid;
+  grid-template-columns: 8.8rem auto;
+  gap: 0.3rem 0.6rem;
+  text-align: left;
+}
+#join label {
+  grid-column: 1 / -1;
+  font-weight: 700;
+}
+#join .big {
+  height: 3.2rem;
+  margin: 0;
+  font-size: 2.2rem;
+}
+#join .big::placeholder {
+  opacity: 0.55;
+}
+/* The crowd fills what is left of the page and stands on its lower edge. */
+.crowd {
+  position: relative;
+  flex: 1;
+  min-height: 15rem;
+  overflow: hidden;
+}
+.crowd > svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.hop {
+  transition: transform 220ms cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.hop:hover {
+  transform: translateY(-22px);
+}
+.mine {
+  cursor: pointer;
 }
 
 /* Lobby: the chosen game, next to its settings on wide screens and above them otherwise */
@@ -445,11 +526,20 @@ footer {
 .picker .link {
   padding: 0;
 }
+.picker .head {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.5rem;
+  margin-bottom: 1.2rem;
+}
+.picker h2 {
+  margin-right: auto;
+  font: 1.9rem/1 Bagel, sans-serif;
+}
 .filters {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0.8rem 0 1.3rem;
 }
 .filters button {
   padding: 0.4rem 0.9rem;
@@ -463,8 +553,13 @@ footer {
 }
 .shelf {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 1.3rem 1.1rem;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.1rem 1rem;
+}
+/* Low enough for all three rows to fit in the window */
+.pick .cover {
+  aspect-ratio: auto;
+  height: clamp(6.5rem, calc((100dvh - 14.5rem) / 3 - 4.2rem), 13rem);
 }
 .pick {
   align-self: start;
@@ -474,15 +569,21 @@ footer {
   transition: transform 120ms;
 }
 .pick:hover .cover {
-  transform: scale(1.03);
+  transform: translateY(-4px);
+}
+.pick b {
+  display: block;
+  margin-top: 0.55rem;
+  font: 1.3rem/1.1 Bagel, sans-serif;
 }
 .pick[aria-pressed="true"] .cover {
   box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--ink);
 }
 .short {
   display: block;
-  margin-top: 0.5rem;
+  margin-top: 0.15rem;
   color: var(--soft);
+  font-size: 0.95rem;
   line-height: 1.25;
 }
 
@@ -805,7 +906,20 @@ dialog .link {
   stroke: var(--soft);
 }
 
+@media (max-width: 1100px) {
+  .shelf {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .pick .cover {
+    aspect-ratio: 1.28;
+    height: auto;
+  }
+}
 @media (max-width: 860px) {
+  .home header {
+    gap: 1rem;
+    padding: 0.8rem 1.1rem;
+  }
   .page {
     padding: 0.9rem max(1.1rem, env(safe-area-inset-right)) 1.5rem max(1.1rem, env(safe-area-inset-left));
   }
@@ -853,13 +967,6 @@ dialog .link {
     margin-bottom: 0;
     font-size: clamp(2.4rem, 12.6vw, 4.5rem);
   }
-  .big {
-    margin-bottom: 0;
-  }
-  .big:not(.name) {
-    padding-inline: 0.5rem;
-    font-size: clamp(2rem, 10vw, 3.6rem);
-  }
   .field input,
   .field .btn {
     min-height: 2.75rem;
@@ -884,7 +991,8 @@ dialog .link {
   }
 
   .chosen {
-    grid-template: "cover" "text" "change" / minmax(0, 1fr);
+    grid-template: "cover text" auto "change change" auto / 7.5rem minmax(0, 1fr);
+    gap: 0.9rem 1rem;
   }
   .chosen .action {
     position: fixed;
@@ -909,6 +1017,10 @@ dialog .link {
   }
   .picker .inside {
     padding: 0.6rem 1.1rem calc(1.5rem + env(safe-area-inset-bottom));
+  }
+  .filters {
+    order: 1;
+    width: 100%;
   }
   .filters button {
     min-height: 2.75rem;

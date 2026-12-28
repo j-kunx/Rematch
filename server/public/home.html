@@ -8,44 +8,42 @@
     <link rel="stylesheet" href="/assets/style.css" />
     <script src="/assets/home.js" type="module"></script>
   </head>
-  <body>
-    <div class="page">
-      <header><span class="logo">Rematch</span></header>
+  <body class="home">
+    <header>
+      <a class="link" id="source" href="https://github.com/j-kunx/Rematch" rel="noreferrer">Source<span class="extra"> code</span></a>
+      <button class="account" type="button" id="account" aria-haspopup="dialog" title="Change your name and character" hidden>
+        <span class="portrait" id="portrait"></span>
+        <span class="name" id="name"></span>
+      </button>
+    </header>
+    <main>
       <p class="message" id="message" role="status"></p>
-      <div class="cols">
-        <main>
-          <h1>Start a room</h1>
-          <p class="intro">Create a room, send your friends the code or the link, then pick a game.</p>
-          <button class="btn go" type="button" id="create">Create a room</button>
-          <p class="error" id="create-error" role="alert"></p>
-          <h2>Games</h2>
-          <ul class="games" id="games"></ul>
-        </main>
-        <aside class="ticket">
-          <form class="stub" id="join" autocomplete="off" novalidate>
-            <label for="room">Got a code?</label>
-            <input class="big" id="room" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD" aria-describedby="join-error" />
-            <button class="btn" type="submit">Join room</button>
-            <p class="error" id="join-error" role="alert"></p>
-          </form>
-          <form class="seats" id="rename" autocomplete="off">
-            <div class="field">
-              <label for="nick">Nickname</label>
-              <div class="row">
-                <input id="nick" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" minlength="2" maxlength="24" required spellcheck="false" />
-                <button class="btn" type="submit" id="save" hidden>Save</button>
-              </div>
-            </div>
-            <p class="quiet" id="saved" role="status"></p>
-            <p class="error" id="name-error" role="alert"></p>
-            <div id="character"></div>
-          </form>
-        </aside>
+      <h1 class="logo">Rematch</h1>
+      <div class="start">
+        <button class="btn" type="button" id="create">Create a room</button>
+        <form id="join" autocomplete="off" novalidate>
+          <label for="room">Got a code?</label>
+          <input class="big" id="room" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD" aria-describedby="join-error" />
+          <button class="btn" type="submit">Join</button>
+        </form>
       </div>
-      <footer>
+      <p class="error" id="create-error" role="alert"></p>
+      <p class="error" id="join-error" role="alert"></p>
+    </main>
+    <div class="crowd" id="crowd"></div>
+
+    <dialog id="me" aria-labelledby="me-title">
+      <form id="rename" autocomplete="off">
+        <h2 id="me-title">Your name and character</h2>
+        <div class="field">
+          <label for="nick">Nickname</label>
+          <input id="nick" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" minlength="2" maxlength="24" required spellcheck="false" />
+        </div>
+        <div id="character"></div>
+        <p class="error" id="name-error" role="alert"></p>
+        <button class="btn go" type="submit">Done</button>
         <button class="link" type="button" id="logout">Sign out</button>
-        <a class="link" id="source" href="https://github.com/j-kunx/Rematch" rel="noreferrer">Source code</a>
-      </footer>
-    </div>
+      </form>
+    </dialog>
   </body>
 </html>

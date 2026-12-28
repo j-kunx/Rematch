@@ -13,7 +13,7 @@ export const TIMING = {
   second: 1000,
   /** How often balls move, and how often everyone hears about it. */
   tick: 25,
-  send: 50,
+  send: 25,
   /** How long someone may take with a shared ball before it is the next one's turn. */
   turn: 20_000,
 };

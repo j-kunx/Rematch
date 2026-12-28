@@ -25,6 +25,8 @@ export type Wall = { a: Vec; b: Vec; low: number; top: [number, number]; out: Ve
 
 export type Ball = {
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
+  /** How fast the surface turns, as the speed at which the ball would roll without sliding. */
+  sx: number; sz: number;
   grounded: boolean; resting: boolean; holed: boolean;
   /** Where it last lay, to put it back after falling off. */
   safe: [number, number, number];
@@ -52,7 +54,7 @@ export function tricksOf(f: Feats, strokes: number): string[] {
     f.chip && "Chip-in",
     f.spring && "Spring shot",
     f.tunnel && "Underground",
-    f.air > 0.6 && "Big air",
+    f.air > 0.6 / LIFT && "Big air",
     f.bumpers > 1 && "Pinball",
     f.banks > 1 ? `${f.banks} banks` : f.banks === 1 && "Bank shot",
   ].filter((name) => name !== false);
@@ -64,13 +66,39 @@ export const CUP = 0.42;
 export const BUMPER = 0.55;
 export const TUNNEL = 0.55;
 export const STEP = 1 / 240;
-export const MAX_SHOT = 18;
 const RAIL = 0.45;
 const ARM = 0.16;
 const TALL = 1;
-const GRAVITY = 14;
-const MAX_SPEED = 26;
 const LOST = -0.55;
+
+// How the ball feels is given in metres for a ball with a radius of 0.07 m, and made larger to fit the balls here.
+const SCALE = RADIUS / 0.07;
+const GRAVITY = 30 * SCALE;
+/** Speed of the hardest putt. An estimate: all other numbers here were measured. The speed grows evenly with the power. */
+export const MAX_SHOT = 20 * SCALE;
+const MIN_SHOT = 0.3 * SCALE;
+const MAX_SPEED = 30 * SCALE;
+/** Share of the speed lost each second, on the ground and in the air. */
+const DRAG = 1;
+const SAND_DRAG = 8;
+/** The same for the spin, while rolling and while coming to a stop. */
+const SPIN_DRAG = 5;
+const STOP_SPIN_DRAG = 40;
+const STOPPING = 0.5 * SCALE;
+/** The ball turns no faster than 7 radians a second, so hard shots slide more than they roll. */
+const MAX_SPIN = 7 * RADIUS;
+/** Friction and bounce of a ball on each kind of ground. */
+const GRASS = { grip: 0.105, bounce: 0.405 };
+const ICE = { grip: 0, bounce: 0.65 };
+const WOOD_BOUNCE = 0.8;
+const BALL_BOUNCE = 0.8;
+/** Slower landings do not bounce. */
+const LEAST_BOUNCE = 0.2 * SCALE;
+/** Holes were laid out for a gravity of 14. This keeps the height and reach of chips and springs. */
+const LIFT = Math.sqrt(GRAVITY / 14);
+const CHIP_SHOT = 18 * LIFT;
+const BELT = 5;
+const CUP_SPEED = 13;
 const MAX_ROLL = 16;
 
 export const heightAt = (f: Floor, x: number, z: number) => f.y + f.gx * (x - f.ox) + f.gz * (z - f.oz);
@@ -152,7 +180,7 @@ export function sliderAt(m: Extract<Mover, { type: "slider" }>, t: number) {
 export const gateShut = (m: Extract<Mover, { type: "gate" }>, t: number) => (t / m.period + m.phase) % 1 < 0.5;
 
 export const newBall = (x: number, y: number, z: number): Ball => ({
-  x, y, z, vx: 0, vy: 0, vz: 0, grounded: true, resting: true, holed: false, safe: [x, y, z], still: 0, rolling: 0, tunnel: undefined, feats: noFeats(),
+  x, y, z, vx: 0, vy: 0, vz: 0, sx: 0, sz: 0, grounded: true, resting: true, holed: false, safe: [x, y, z], still: 0, rolling: 0, tunnel: undefined, feats: noFeats(),
 });
 
 export class World {
@@ -181,11 +209,12 @@ export class World {
 
   /** A chip flies over rails, but not as far as a hard putt rolls. */
   shoot(ball: Ball, angle: number, power: number, chip = false): void {
-    const speed = 0.5 + (MAX_SHOT - 0.5) * power;
+    const speed = MIN_SHOT + ((chip ? CHIP_SHOT : MAX_SHOT) - MIN_SHOT) * power;
     const ahead = chip ? speed * 0.62 : speed;
     ball.vx = Math.cos(angle) * ahead;
     ball.vz = Math.sin(angle) * ahead;
     ball.vy = chip ? speed * 0.5 : 0;
+    ball.sx = ball.sz = 0;
     if (chip) ball.grounded = false;
     ball.feats = { ...noFeats(), chip };
     this.wake(ball);
@@ -213,36 +242,49 @@ export class World {
     }
     this.#movers(ball, t);
     if (ball.resting) return;
+    // Fast balls take smaller steps, so that they cannot pass through anything.
+    const parts = Math.max(1, Math.ceil((Math.hypot(ball.vx, ball.vy, ball.vz) * STEP) / (RADIUS * 0.4)));
+    for (let i = 0; i < parts && !ball.resting && !ball.tunnel; i++) {
+      const event = this.#move(ball, t, STEP / parts);
+      if (event) return event;
+    }
+  }
+
+  #move(ball: Ball, t: number, dt: number): StepEvent | undefined {
+    let on = GRASS;
+    let drag = DRAG;
 
     if (ball.grounded) {
       const here = this.ground(ball.x, ball.z, ball.y);
       const zone = this.hole.zones?.find((z) => inside(z.pts, ball.x, ball.z));
       if (zone?.type === "water") return "splash";
       if (zone?.type === "spring") {
-        ball.vy = zone.up;
+        ball.vy = zone.up * LIFT;
         ball.grounded = false;
         ball.feats.spring = true;
       } else if (here) {
         const { gx, gz } = here.floor;
-        const pull = (-GRAVITY * STEP) / (1 + gx * gx + gz * gz);
+        const pull = (-GRAVITY * dt) / (1 + gx * gx + gz * gz);
         ball.vx += gx * pull;
         ball.vz += gz * pull;
       }
       if (zone?.type === "belt") {
-        ball.vx += zone.dir[0] * zone.force * STEP;
-        ball.vz += zone.dir[1] * zone.force * STEP;
+        ball.vx += zone.dir[0] * zone.force * BELT * dt;
+        ball.vz += zone.dir[1] * zone.force * BELT * dt;
       }
-      const [least, drag] = zone?.type === "sand" ? [6, 2.6] : zone?.type === "ice" ? [0.35, 0.1] : [1.6, 0.55];
-      const speed = Math.hypot(ball.vx, ball.vz);
-      const left = Math.min(MAX_SPEED, speed - (least + drag * speed) * STEP);
-      const keep = left > 0 ? left / speed : 0;
-      ball.vx *= keep;
-      ball.vz *= keep;
+      if (zone?.type === "sand") drag = SAND_DRAG;
+      if (zone?.type === "ice") on = ICE;
+      const level = !here?.floor.gx && !here?.floor.gz;
+      if (ball.grounded) this.#roll(ball, on.grip, level && zone?.type !== "ice", dt);
     }
-    ball.x += ball.vx * STEP;
-    ball.z += ball.vz * STEP;
-    ball.vy -= GRAVITY * STEP;
-    ball.y += ball.vy * STEP;
+    const keep = Math.min(1 - drag * dt, MAX_SPEED / (Math.hypot(ball.vx, ball.vy, ball.vz) || 1));
+    ball.vx *= keep;
+    ball.vy *= keep;
+    ball.vz *= keep;
+    ball.x += ball.vx * dt;
+    ball.z += ball.vz * dt;
+    ball.vy -= GRAVITY * dt;
+    ball.y += ball.vy * dt;
 
     this.#collide(ball);
     const below = this.ground(ball.x, ball.z, ball.y + (ball.grounded ? 0.1 : 0));
@@ -250,10 +292,12 @@ export class World {
       const along = ball.vx * below.floor.gx + ball.vz * below.floor.gz;
       const hit = ball.vy - along;
       ball.y = below.h;
-      if (!ball.grounded && hit < -1.6) {
-        ball.vy = along - hit * 0.4;
-        ball.vx *= 0.94;
-        ball.vz *= 0.94;
+      if (!ball.grounded && hit < -LEAST_BOUNCE) {
+        const ice = this.hole.zones?.some((z) => z.type === "ice" && inside(z.pts, ball.x, ball.z));
+        const { grip, bounce } = ice ? ICE : GRASS;
+        ball.vy = along - hit * bounce;
+        // The harder it lands, the more the ground holds on to it.
+        this.#rub(ball, -hit * (1 + bounce) * grip);
       } else {
         ball.vy = along;
         ball.grounded = true;
@@ -262,28 +306,50 @@ export class World {
     if (ball.y < LOST) return "out";
     if (ball.grounded) ball.feats.flight = 0;
     else {
-      ball.feats.flight += STEP;
+      ball.feats.flight += dt;
       ball.feats.air = Math.max(ball.feats.air, ball.feats.flight);
       if (below && this.#dunk(ball, below.h)) return "cup";
     }
 
     if (ball.grounded) {
       const speed = Math.hypot(ball.vx, ball.vz);
-      if (this.#cup(ball, speed)) return "cup";
+      if (this.#cup(ball, speed, dt)) return "cup";
       for (const tunnel of this.hole.tunnels ?? []) {
         if (Math.hypot(ball.x - tunnel.at[0], ball.z - tunnel.at[1]) > TUNNEL) continue;
         ball.feats.tunnel = true;
-        ball.tunnel = { until: t + 0.8, tunnel, speed: Math.min(9, Math.max(4, speed)) };
+        ball.tunnel = { until: t + 0.8, tunnel, speed: Math.min(22, Math.max(10, speed)) };
         return;
       }
-      ball.still = speed < 0.02 ? ball.still + STEP : 0;
+      ball.still = speed < 0.02 ? ball.still + dt : 0;
       if (ball.still > 0.12) {
         Object.assign(ball, { vx: 0, vy: 0, vz: 0, resting: true, safe: [ball.x, ball.y, ball.z] });
         return;
       }
     }
-    ball.rolling += STEP;
+    ball.rolling += dt;
     if (ball.rolling > MAX_ROLL) return "out"; // Caught in a machine
+  }
+
+  /** Friction between the ball and the ground: it changes the speed by `most` at the most, and turns the ball. */
+  #rub(ball: Ball, most: number): void {
+    const [dx, dz] = [ball.vx - ball.sx, ball.vz - ball.sz];
+    const slip = Math.hypot(dx, dz);
+    if (!slip) return;
+    // A solid ball rolls once two sevenths of the difference have gone into its speed, and the rest into its spin.
+    const push = Math.min(most, slip / 3.5) / slip;
+    ball.vx -= dx * push;
+    ball.vz -= dz * push;
+    ball.sx += dx * push * 2.5;
+    ball.sz += dz * push * 2.5;
+  }
+
+  #roll(ball: Ball, grip: number, level: boolean, dt: number): void {
+    this.#rub(ball, grip * GRAVITY * dt);
+    const slow = level && Math.hypot(ball.vx, ball.vz) < STOPPING;
+    const spin = Math.hypot(ball.sx, ball.sz);
+    const keep = Math.min(1 - (slow ? STOP_SPIN_DRAG : SPIN_DRAG) * dt, MAX_SPIN / (spin || 1));
+    ball.sx *= keep;
+    ball.sz *= keep;
   }
 
   #sink(ball: Ball): true {
@@ -292,21 +358,21 @@ export class World {
   }
 
   #dunk(ball: Ball, h: number): boolean {
-    if (ball.vy > 0 || ball.y - h > 0.25 || Math.hypot(ball.vx, ball.vz) > 10) return false;
+    if (ball.vy > 0 || ball.y - h > 0.25 || Math.hypot(ball.vx, ball.vz) > 10 * LIFT) return false;
     if (Math.hypot(this.hole.cup[0] - ball.x, this.hole.cup[1] - ball.z) > CUP * 0.8) return false;
-    ball.feats.dunk = ball.feats.flight > 0.3;
+    ball.feats.dunk = ball.feats.flight > 0.3 / LIFT;
     return this.#sink(ball);
   }
 
-  #cup(ball: Ball, speed: number): boolean {
+  #cup(ball: Ball, speed: number, dt: number): boolean {
     const dx = this.hole.cup[0] - ball.x;
     const dz = this.hole.cup[1] - ball.z;
     const d = Math.hypot(dx, dz);
     if (d > CUP) return false;
-    if (d < CUP * 0.8 && speed < 8) return this.#sink(ball);
+    if (d < CUP * 0.8 && speed < CUP_SPEED) return this.#sink(ball);
     // The rim bends the way of a ball that is too fast.
-    ball.vx += (dx / (d || 1)) * 30 * STEP;
-    ball.vz += (dz / (d || 1)) * 30 * STEP;
+    ball.vx += (dx / (d || 1)) * 180 * dt;
+    ball.vz += (dz / (d || 1)) * 180 * dt;
     return false;
   }
 
@@ -343,11 +409,11 @@ export class World {
       const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
       const k = Math.min(1, Math.max(0, ((ball.x - a[0]) * dx + (ball.z - a[1]) * dz) / (dx * dx + dz * dz)));
       if (ball.y > top[0] + (top[1] - top[0]) * k - 0.04 || ball.y + 2 * RADIUS < low) continue;
-      if (this.#bounce(ball, a[0] + dx * k, a[1] + dz * k, RADIUS, 0.72) > 1.5) ball.feats.banks += 1;
+      if (this.#bounce(ball, a[0] + dx * k, a[1] + dz * k, RADIUS, WOOD_BOUNCE) > 4) ball.feats.banks += 1;
     }
     for (const [x, z] of this.hole.bumpers ?? []) {
       const h = this.ground(x, z)?.h ?? 0;
-      if (ball.y < h + 0.8 && ball.y > h - 0.5 && this.#bounce(ball, x, z, BUMPER + RADIUS, 1.05, 0, 0, 6)) ball.feats.bumpers += 1;
+      if (ball.y < h + 0.8 && ball.y > h - 0.5 && this.#bounce(ball, x, z, BUMPER + RADIUS, 1, 0, 0, 6 * LIFT)) ball.feats.bumpers += 1;
     }
   }
 
@@ -359,10 +425,10 @@ export class World {
         for (let i = 0; i < m.arms; i++) {
           const angle = m.speed * t + (i * 2 * Math.PI) / m.arms;
           const end: Vec = [m.at[0] + Math.cos(angle) * m.length, m.at[1] + Math.sin(angle) * m.length];
-          this.#segment(ball, m.at, end, RADIUS + ARM, 0.6, (x, z) => [-(z - m.at[1]) * m.speed, (x - m.at[0]) * m.speed]);
+          this.#segment(ball, m.at, end, RADIUS + ARM, WOOD_BOUNCE, (x, z) => [-(z - m.at[1]) * m.speed, (x - m.at[0]) * m.speed]);
         }
       } else if (m.type === "gate") {
-        if (gateShut(m, t)) this.#segment(ball, m.a, m.b, RADIUS + 0.12, 0.6);
+        if (gateShut(m, t)) this.#segment(ball, m.a, m.b, RADIUS + 0.12, WOOD_BOUNCE);
       } else {
         const s = sliderAt(m, t);
         const [hx, hz] = m.half;
@@ -375,7 +441,7 @@ export class World {
         }
         const cx = s.x + Math.min(hx, Math.max(-hx, ball.x - s.x));
         const cz = s.z + Math.min(hz, Math.max(-hz, ball.z - s.z));
-        this.#bounce(ball, cx, cz, RADIUS, 0.6, s.vx, s.vz);
+        this.#bounce(ball, cx, cz, RADIUS, WOOD_BOUNCE, s.vx, s.vz);
       }
     }
   }
@@ -389,7 +455,7 @@ export class World {
     const [nx, nz] = [dx / d, dz / d];
     const closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
     if (closing <= 0) return false;
-    const push = closing * 0.95;
+    const push = (closing * (1 + BALL_BOUNCE)) / 2;
     for (const ball of [a, b]) if (ball.resting) ball.feats = { ...noFeats(), pushed: true };
     a.vx -= nx * push;
     a.vz -= nz * push;

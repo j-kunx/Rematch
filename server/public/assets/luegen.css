@@ -339,6 +339,36 @@
   }
 }
 
+@media (min-width: 1400px) and (min-height: 850px) {
+  .luegen {
+    --card: 6.2rem;
+  }
+  #players {
+    --face: 5.6rem;
+    --seat: 10rem;
+    font-size: 1.2rem;
+  }
+  #players.many {
+    --face: 4.6rem;
+    --seat: 8.5rem;
+    font-size: 1.1rem;
+  }
+  #players .count {
+    font-size: 1.1rem;
+  }
+  #claim {
+    font-size: 2.6rem;
+  }
+  #shown strong {
+    font-size: 3.2rem;
+  }
+  #mine {
+    min-height: 18.5rem;
+  }
+  #task {
+    font-size: 1.35rem;
+  }
+}
 @media (max-width: 700px), (max-height: 700px) {
   .luegen {
     --card: 3.4rem;

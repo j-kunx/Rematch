@@ -143,9 +143,72 @@ const dockside: Hole[] = [
   },
 ];
 
-export const COURSES = { allotment, dockside } as const;
+/** Long holes on a mountain with a clockwork inside: open drops, climbs and big machines. */
+const summit: Hole[] = [
+  {
+    name: "First Snow", par: 2, tee: [0, 0], cup: [2.5, -17],
+    floors: [lane(-2, -8, 2, 2, 1), ramp(-2, -12, 2, -8, 0, 1), lane(-4, -20, 4, -12), box(-1, -15.5, 1, -14.5)],
+    zones: [{ type: "ice", pts: rect(-4, -20, -1.5, -15.5) }],
+  },
+  {
+    name: "The Leap", par: 2, tee: [0, 0], cup: [0, -21],
+    floors: [lane(-2, -6, 2, 2), { ...ramp(-2, -9, 2, -6, 1, 0), open: [0] }, { ...lane(-3, -24, 3, -14), open: [2] }],
+  },
+  {
+    name: "Cogwheel", par: 3, tee: [0, 0], cup: [12, -10],
+    floors: [lane(-2, -4, 2, 2), flat([[-2.5, -4], [2.5, -4], [6, -7.5], [6, -12.5], [2.5, -16], [-2.5, -16], [-6, -12.5], [-6, -7.5]]), lane(6, -12, 14, -8)],
+    movers: [{ type: "spinner", at: [0, -10], y: 0, arms: 5, length: 3.2, speed: -0.9 }],
+  },
+  {
+    name: "Gondola Bridge", par: 3, tee: [0, 0], cup: [-2.5, -19.5],
+    floors: [lane(-3, -4, 3, 2), { ...lane(-1.5, -16, 1.5, -4), open: [1, 3] }, lane(-4, -22, 4, -16)],
+    movers: [-8, -12].map((z, i) => ({ type: "slider" as const, from: [-2.6, z] as Vec, to: [2.6, z] as Vec, y: 0, half: [0.7, 0.5] as Vec, period: 4, phase: i * Math.PI })),
+  },
+  {
+    name: "Switchback", par: 4, tee: [0, 0], cup: [12.5, -9],
+    floors: [
+      lane(-2, -10, 2, 2), lane(2, -10, 10, -6), ramp(6, -6, 10, -1, 0, 1.2), lane(6, -1, 15, 3, 1.2), ramp(11, -6, 15, -1, 2.4, 1.2), lane(11, -15, 15, -6, 2.4),
+      block([[-2, -10], [-2, -7], [1, -10]]), block([[10, -10], [7, -10], [10, -7]]), block([[6, 3], [9, 3], [6, 0]], 1.8), block([[15, 3], [12, 3], [15, 0]], 1.8),
+    ],
+    // Shortcut: a spring that throws fast balls right to the top
+    zones: [{ type: "spring", pts: rect(3.4, -9, 4.6, -7.4), up: 10.5 }],
+  },
+  {
+    name: "Ice Chute", par: 3, tee: [0, 0], cup: [0, -19.8],
+    floors: [lane(-2, -3, 2, 2, 2), ramp(-2, -13, 2, -3, 0, 2), lane(-5, -21, 5, -13)],
+    zones: [{ type: "ice", pts: rect(-2, -13, 2, -3) }],
+    bumpers: [[-2, -16], [2, -16], [0, -18]],
+  },
+  {
+    name: "Geyser", par: 3, tee: [0, 0], cup: [0, -17.5],
+    floors: [lane(-2.5, -10, 2.5, 2), lane(-2.5, -20, 2.5, -10, 1.6), lane(2.5, -2, 6.5, 2), ramp(3.1, -10, 6.5, -2, 1.6, 0), lane(2.5, -14, 6.5, -10, 1.6)],
+    zones: [{ type: "spring", pts: rect(-0.8, -7.5, 0.8, -6.3), up: 8 }],
+  },
+  {
+    name: "Pendulum Hall", par: 3, tee: [0, 0], cup: [0, -21.5],
+    floors: [lane(-3, -24, 3, 2)],
+    zones: [{ type: "sand", pts: rect(-3, -19, -1, -17) }],
+    movers: [
+      { type: "gate", a: [-3, -5], b: [3, -5], y: 0, period: 3.6, phase: 0 },
+      { type: "spinner", at: [0, -10], y: 0, arms: 2, length: 2.2, speed: 1.4 },
+      { type: "slider", from: [-2, -15], to: [2, -15], y: 0, half: [0.9, 0.5], period: 3.6, phase: 0 },
+    ],
+  },
+  {
+    name: "Summit Bell", par: 4, tee: [0, 0], cup: [3, -29],
+    floors: [
+      lane(-2, -5, 2, 2), ramp(-2, -11, 2, -5, 2, 0), lane(-6, -17, 6, -11, 2), ramp(-6, -23, -2, -17, 0, 2), { ...lane(-6, -32, 6, -23), open: [2] },
+      // Shortcut: jump over the gorge
+      { ...ramp(0, -18.6, 6, -17, 2.6, 2), open: [0] },
+    ],
+    bumpers: [[-1, -27], [5.2, -26.5]],
+    movers: [{ type: "spinner", at: [0, -14], y: 2, arms: 3, length: 2.2, speed: 1.2 }],
+  },
+];
+
+export const COURSES = { allotment, dockside, summit } as const;
 export type CourseId = keyof typeof COURSES;
 export type CourseHole = { course: CourseId; hole: Hole };
 /** The holes of a course, or of all courses in a row. */
-export const holesOf = (course: CourseId | "both"): CourseHole[] =>
-  (Object.keys(COURSES) as CourseId[]).filter((id) => course === "both" || course === id).flatMap((id) => COURSES[id].map((hole) => ({ course: id, hole })));
+export const holesOf = (course: CourseId | "all"): CourseHole[] =>
+  (Object.keys(COURSES) as CourseId[]).filter((id) => course === "all" || course === id).flatMap((id) => COURSES[id].map((hole) => ({ course: id, hole })));

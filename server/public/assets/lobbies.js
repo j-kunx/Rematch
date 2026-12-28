@@ -282,7 +282,7 @@ const FORMATS = {
 
 function golf(act) {
   const save = (body) => act("settings", body);
-  const course = choice("Course", [["allotment", "Allotment, 9 holes"], ["dockside", "Dockside, 9 holes"], ["both", "Both, 18 holes"]], (value) => save({ course: value }));
+  const course = choice("Course", [["allotment", "Allotment, 9 holes"], ["dockside", "Dockside, 9 holes"], ["summit", "Clockwork Summit, 9 holes"], ["all", "All, 27 holes"]], (value) => save({ course: value }));
   const seconds = slider("Time for each hole", { min: 30, max: 300, step: 15, text: (n) => `${n} s` }, (n) => save({ seconds: n }));
   const limit = slider("Most strokes for each hole", { min: 5, max: 20, text: String }, (n) => save({ limit: n }));
   const bump = toggle("Balls bump into each other", (on) => save({ bump: on }), "Knock friends away, or into the cup");

@@ -18,12 +18,12 @@ const colors = [
   ["#b98563", "#8f6042", "#ffc3dc"],
 ];
 
-const INK = "#1b1a1f";
+export const INK = "#1b1a1f";
 const WHITE = "#fffdf7";
-const line = (d, width = 5, color = INK) =>
+export const line = (d, width = 5, color = INK) =>
   `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const shape = (d, color = INK) => `<path d="${d}" fill="${color}"/>`;
-const dot = (x, y, r, color = INK) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
+export const shape = (d, color = INK) => `<path d="${d}" fill="${color}"/>`;
+export const dot = (x, y, r, color = INK) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
 const ball = (x, y, r, px = 0, py = 0, pupil = r * 0.45) => dot(x, y, r, WHITE) + dot(x + px, y + py, pupil);
 
 const mouths = [
@@ -114,7 +114,7 @@ const hairs = [
 export const PARTS = [colors.length, mouths.length, eyes.length, hairs.length];
 
 /** A character as SVG markup, 200 by 200. */
-const creature = ([color, mouth, eye, hair]) => {
+export const creature = ([color, mouth, eye, hair]) => {
   const [skin, shade, second] = colors[color];
   return `
     ${shape("M36 198c-14 0-20-12-14-24 8-14 24-18 24-40 0-10-6-18-6-34 0-36 24-56 60-56s61 20 60 56c0 16-7 24-6 34 1 22 18 26 25 40 5 12-1 24-15 24z", skin)}

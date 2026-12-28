@@ -34,12 +34,12 @@ function setup(t: TestContext, names: string[], change: Partial<GolfSettings> = 
   const side = (id: string) => game.state("").sides.find((s) => s.id === id)!;
   return { game, sent, wins, pass, ball, side, over: () => over };
 }
-const SINK = 0.62;
+const SINK = 0.47;
 
 test("every hole can be done in one, and most with a trick", () => {
   const shots = JSON.parse(readFileSync(new URL("golf-aces.json", import.meta.url), "utf8")) as Record<string, Shot[]>;
-  const holes = holesOf("both");
-  assert.equal(holes.length, 18);
+  const holes = holesOf("all");
+  assert.equal(holes.length, 27);
   const tricks = new Set<string>();
   for (const { hole } of holes) {
     assert.ok(shots[hole.name]?.length, `${hole.name} has a known hole in one`);
@@ -185,7 +185,7 @@ test("a ball that is hit rolls on, unless the host turned that off", (t) => {
   for (const bump of [true, false]) {
     const { game, sent, pass } = setup(t, ["Ann", "Bob"], { bump });
     pass(3500);
-    game.shoot("ann", AHEAD, 0.35);
+    game.shoot("ann", AHEAD, 0.2);
     pass(4000);
     game.shoot("bob", AHEAD, 0.5);
     pass(4000);
@@ -197,7 +197,7 @@ test("a ball that is hit rolls on, unless the host turned that off", (t) => {
 
 test("settings are checked, and teams stay even", () => {
   const settings = defaultGolf();
-  assert.equal(changeGolf(settings, { teams: 3, format: "average", course: "both" }), undefined);
+  assert.equal(changeGolf(settings, { teams: 3, format: "average", course: "all" }), undefined);
   assert.equal(settings.teams, 3);
   for (const body of [{ teams: 1 }, { teams: 5 }, { seconds: 5 }, { course: "x" }, { other: 1 }, null]) assert.ok(changeGolf(settings, body));
   const teams: Teams = new Map([["gone", 0], ["a", 2]]);

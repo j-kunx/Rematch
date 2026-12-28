@@ -95,8 +95,8 @@ function place() {
   seated.forEach(({ id }, i) => {
     const { item } = rows.get(id);
     const angle = ((((i - start + seated.length) % seated.length) / seated.length) * 2 + 0.5) * Math.PI;
-    const wide = Math.min(width / 2 - item.offsetWidth / 2 - 4, 520);
-    const high = Math.min(height / 2 - item.offsetHeight / 2 - 4, 290);
+    const wide = width / 2 - item.offsetWidth / 2 - Math.max(4, (width - 700) * 0.05);
+    const high = height / 2 - item.offsetHeight / 2 - 4;
     item.style.left = `${width / 2 + Math.cos(angle) * wide}px`;
     item.style.top = `${height / 2 + Math.sin(angle) * high}px`;
   });

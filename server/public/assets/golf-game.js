@@ -22,6 +22,7 @@ const TEAM_COLORS = ["#ff5a45", "#4d9bff", "#ffd04d", "#5fd068"];
 const TEAM_NAMES = ["Red", "Blue", "Yellow", "Green"];
 const DELAY = 0.1; // Balls are shown this many seconds late, so that they move smoothly.
 const RADIUS = 0.2;
+const TRAIL = 22; // Points in the stripe behind a fast ball
 const touch = matchMedia("(pointer: coarse)");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -43,6 +44,8 @@ const canShoot = () => {
 // --- The view ---
 const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true });
 renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
 const course = new Course(scene);
@@ -98,6 +101,9 @@ function renderBalls() {
     if (state.balls.some((b) => b.key === key)) continue;
     ball.mesh.removeFromParent();
     ball.mesh.material.dispose();
+    ball.trail.removeFromParent();
+    ball.trail.geometry.dispose();
+    ball.trail.material.dispose();
     ball.tag.remove();
     balls.delete(key);
   }
@@ -105,12 +111,17 @@ function renderBalls() {
     const owner = playerOf(owners[0]);
     let ball = balls.get(key);
     if (!ball) {
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(RADIUS, 24, 16), new THREE.MeshLambertMaterial({ map: spot, transparent: true }));
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(RADIUS, 24, 16), new THREE.MeshStandardMaterial({ map: spot, transparent: true, roughness: 0.25 }));
       mesh.castShadow = true;
       mesh.renderOrder = 6; // Above the aim
       mesh.visible = false;
       scene.add(mesh);
-      ball = { mesh, face: el("span"), name: el("div"), still: true, sink: 0 };
+      const trail = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+      trail.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3).setUsage(THREE.DynamicDrawUsage));
+      trail.geometry.setIndex(Array.from({ length: TRAIL - 1 }, (_, i) => [0, 1, 2, 2, 1, 3].map((n) => i * 2 + n)).flat());
+      trail.frustumCulled = false;
+      scene.add(trail);
+      ball = { mesh, trail, path: [], face: el("span"), name: el("div"), still: true, sink: 0 };
       ball.tag = el("div", "tag", ball.face, ball.name);
       $("tags").append(ball.tag);
       balls.set(key, ball);
@@ -118,6 +129,7 @@ function renderBalls() {
     const mine = owners.includes(state.you);
     const shared = state.format === "shared";
     ball.mesh.material.color.set(owner.team === null ? skinOf(owner.avatar) : TEAM_COLORS[owner.team]);
+    ball.trail.material.color.copy(ball.mesh.material.color);
     ball.mesh.material.opacity = mine || strokes || done ? 1 : 0.35;
     ball.labelled = !mine && !done && strokes > 0;
     setText(ball.name, shared ? `Team ${TEAM_NAMES[owner.team]}` : owner.name);
@@ -148,7 +160,7 @@ function moveBalls(t, passed) {
     const ball = balls.get(key);
     if (!ball) continue;
     const old = before.get(key) ?? [key, x, y, z, hidden];
-    const jump = Math.hypot(x - old[1], z - old[3]) > 2.5 || (old[4] && !hidden);
+    const jump = Math.hypot(x - old[1], z - old[3]) > 6 || (old[4] && !hidden);
     const [px, py, pz] = jump ? [x, y, z] : [1, 2, 3].map((i) => old[i] + ([x, y, z][i - 1] - old[i]) * k);
     const gone = hidden && k > 0.5;
     ball.sink = gone ? ball.sink + passed : 0;
@@ -156,7 +168,7 @@ function moveBalls(t, passed) {
     step.set(px, py + RADIUS - ball.sink * 3, pz).sub(ball.mesh.position);
     ball.mesh.position.add(step);
     const way = Math.hypot(step.x, step.z);
-    if (way > 1e-4 && way < 1) {
+    if (way > 1e-4 && way < 3) {
       ball.mesh.rotateOnWorldAxis(new THREE.Vector3(step.z / way, 0, -step.x / way), way / RADIUS);
     }
     ball.still = !hidden && Math.hypot(x - old[1], y - old[2], z - old[3]) < 1e-3;
@@ -165,11 +177,34 @@ function moveBalls(t, passed) {
     if (ball.sample !== to && !hidden && !jump) {
       const change = Math.hypot(speed[0] - (ball.speed?.[0] ?? 0), speed[1] - (ball.speed?.[1] ?? 0));
       const was = Math.hypot(...(ball.speed ?? [0, 0]));
-      if (change > 3 && was > 1.5) play("knock");
-      if (change > 3 || y - old[2] > 0.2) course.touch(x, z);
+      if (change > 7 && was > 4) play("knock");
+      if (change > 7 || y - old[2] > 0.2) course.touch(x, z);
       ball.speed = speed;
       ball.sample = to;
     }
+  }
+}
+/** Draws a stripe behind each ball that gets thinner towards its end. */
+function moveTrails(t) {
+  for (const { mesh, trail, path } of balls.values()) {
+    const { x, y, z } = mesh.position;
+    if (path.length && Math.hypot(x - path[0][0], z - path[0][2]) > 6) path.length = 0;
+    path.unshift([x, y - RADIUS * 0.5, z, t]);
+    while (path.length > TRAIL || path.at(-1)[3] < t - 0.35) path.pop();
+    trail.visible = mesh.visible && !calm.matches && path.length > 2;
+    if (!trail.visible) continue;
+    const at = trail.geometry.attributes.position;
+    for (let i = 0; i < TRAIL; i++) {
+      const here = path[Math.min(i, path.length - 1)];
+      const ahead = path[Math.max(0, Math.min(i, path.length - 1) - 1)];
+      const behind = path[Math.min(i + 1, path.length - 1)];
+      const [dx, dz] = [ahead[0] - behind[0], ahead[2] - behind[2]];
+      const length = Math.hypot(dx, dz);
+      const half = length > 1e-4 ? (RADIUS * 0.8 * Math.max(0, 1 - i / (path.length - 1))) / length : 0;
+      at.setXYZ(i * 2, here[0] - dz * half, here[1], here[2] + dx * half);
+      at.setXYZ(i * 2 + 1, here[0] + dz * half, here[1], here[2] - dx * half);
+    }
+    at.needsUpdate = true;
   }
 }
 const point = new THREE.Vector3();
@@ -211,8 +246,7 @@ function showAim() {
 function push(dy) {
   // Forward adds power, back takes it away, at once and at any time.
   pushed = Math.min(LEAST_PUSH + fullPush(), Math.max(0, pushed - dy));
-  // Soft shots get more of the way, because they need more care.
-  power = pushed <= LEAST_PUSH ? undefined : ((pushed - LEAST_PUSH) / fullPush()) ** 1.3;
+  power = pushed <= LEAST_PUSH ? undefined : (pushed - LEAST_PUSH) / fullPush();
 }
 function turn(dx, dy, speed = 1) {
   turned = performance.now();
@@ -520,6 +554,7 @@ renderer.setAnimationLoop(() => {
   readKeys(passed);
   course.animate(t, passed);
   moveBalls(t, passed);
+  moveTrails(now / 1000);
   moveCamera(passed);
   showAim();
   canvas.classList.toggle("ready", Boolean(canShoot()));

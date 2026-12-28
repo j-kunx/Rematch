@@ -1,7 +1,7 @@
 /** The filters in the lobby's game picker. */
 export const groups = { action: "Action", words: "Words and quiz", draw: "Draw and bluff", cards: "Cards" };
 
-/** `group` is one of the filters above, `short` is the line below the cover in the picker. */
+/** `group` is one of the filters above, `short` is the line below the name in the picker. */
 export const games = {
   geobingo: {
     group: "words",
@@ -23,7 +23,7 @@ export const games = {
   },
   fuse: {
     group: "words",
-    short: "Find a word before the bomb goes off",
+    short: "Beat the bomb with a word",
     name: "Short Fuse",
     about: "Find a word with the letters on the bomb and pass it on before it goes off. The last one standing wins.",
   },
@@ -89,7 +89,7 @@ export const games = {
   },
   imposter: {
     group: "draw",
-    short: "One of you does not know the word",
+    short: "One of you is faking it",
     name: "Imposter",
     about: "Everyone knows the secret word but one. Give a hint that proves you know it without giving it away, then vote.",
   },
