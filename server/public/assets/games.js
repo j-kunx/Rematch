@@ -1,5 +1,5 @@
 /** The filters in the lobby's game picker. */
-export const groups = { action: "Action", words: "Words and quiz", draw: "Draw and bluff", cards: "Cards" };
+export const groups = { action: "Action", words: "Words and quiz", draw: "Draw and bluff", cards: "Cards and board" };
 
 /** `group` is one of the filters above, `short` is the line below the name in the picker. */
 export const games = {
@@ -104,6 +104,12 @@ export const games = {
     short: "One letter, many categories",
     name: "Stadt Land Fluss",
     about: "One letter, several categories, and the first one who is done stops the clock. Doubtful answers go to a vote.",
+  },
+  cloudstead: {
+    group: "cards",
+    short: "Settle, trade and build",
+    name: "Cloudstead",
+    about: "Settle a land of fields and storms. The dice bring goods, your friends have the ones you need, and the first with enough stars wins.",
   },
   typerace: {
     group: "action",

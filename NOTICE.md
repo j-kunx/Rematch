@@ -54,6 +54,10 @@ Written for this project, with its own holes, drawings and rules. How the ball r
 
 Written for this project, with their own code, drawings, words and texts. Their rules follow well-known games: Achtung, die Kurve, Bomberman, ShellShock Live, Gartic Phone, Quiplash, Undercover, UNO, Stadt Land Fluss and TypeRacer. They share nothing else with them and are not connected to their makers.
 
+## Cloudstead
+
+Written for this project, with its own name, drawings, texts, maps and code. It belongs to the family of board games in which players settle a land of hexagons and trade goods, such as Catan, but it is not connected to them or their makers, and contains none of their artwork or texts.
+
 ## Fonts
 
 Bagel Fat One and Schibsted Grotesk are under the SIL Open Font License 1.1 and are installed through their `@fontsource` packages.

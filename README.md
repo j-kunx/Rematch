@@ -23,6 +23,7 @@ People meet in a room with a 4-letter code. The host picks a game, guests can pr
 | Imposter | `/imposter/` | Written for this site, one player does not know the word, in English and German |
 | Last Card | `/lastcard/` | Written for this site, match the colour or the number, with house rules |
 | Stadt Land Fluss | `/stadtlandfluss/` | Written for this site, the classic with one letter and several categories, in English and German |
+| Cloudstead | `/cloudstead/` | Written for this site, settling, trading and building on a board of fields, with its own maps, storm and charms |
 | Type Race | `/typerace/` | Written for this site, a typing race for a cup, in English and German |
 
 No database: rooms and scores live in memory and are gone after a restart.
@@ -77,6 +78,10 @@ Rooms show games in a frame. The older games are connected one by one in `server
 ## Add a hole to Mini Golf
 
 Holes are plain data in `server/src/golf/courses.ts`. `node scripts/golf-solve.mts all 60 "Hole name"` plays a hole by trial and error. It shows whether it can be finished, in how many strokes, and which shots go in at once.
+
+## Positions on the board of Cloudstead
+
+`server/public/assets/cloudstead-geometry.js` is the only place that decides where hexes, vertices, edges and harbours are. The server and the page both use it. In the game, F2 shows all ids and checks that everything is where it belongs.
 
 ## Change the dictionary
 

@@ -85,6 +85,12 @@ const scenes = {
     shape("M-1500 262C-400 240 200 290 420 262S1000 250 1900 262V1900H-1500z", "#4db4e8") + who([4, 5, 5, 8], 236, 372, 190) + shape("M-1500 330C-400 316 140 346 250 330S900 320 1900 330V1900H-1500z", "#2f93cf") + curve("M40 300h50M330 296h44M60 366h64M300 362h54", "#a5ddf7", 7) },
   typerace: { color: "#3565b8", draw: () =>
     curve("M-60 130H60M-90 175H30M-40 220H50", "#7fa8ea", 9) + ground(292, "#274f96") + who([0, 2, 9, 5], 262, 268, 195, 13) + who([4, 7, 0, 10], 108, 262, 160, 11) + ["Q", "W", "E", "R", "T"].map((l, i) => at(36 + i * 82, 296, 0, key(l, i === 3 ? "#ffd04d" : undefined))).join("") + ["A", "S", "D", "F", "G"].map((l, i) => at(58 + i * 82, 378, 0, key(l))).join("") },
+  cloudstead: { color: "#5f9a98", draw: () => {
+    const tile = (x, y, fill) => at(x, y, 0, `<path d="M0-92L80-46V46L0 92-80 46V-46z" fill="#efe2c2" stroke="#efe2c2" stroke-width="16" stroke-linejoin="round"/><path d="M0-84L73-42V42L0 84-73 42V-42z" fill="${fill}"/>`);
+    const home = (x, y, fill, scale) => at(x, y, 0, box(-26, -30, 52, 44, "#fffdf7") + shape("M-36-26L0-60 36-26z", fill) + box(-8, -10, 16, 24, "#22333b"), scale);
+    return tile(40, 90, "#b4cb7c") + tile(200, 90, "#5c9468") + tile(360, 90, "#cf8460") + tile(-40, 228, "#93a5b1") + tile(120, 228, "#e6c063") + tile(280, 228, "#b4cb7c") + tile(440, 228, "#5c9468") + tile(40, 366, "#cf8460") + tile(200, 366, "#93a5b1") + tile(360, 366, "#e6c063") +
+      who([7, 3, 0, 5], 200, 300, 230) + home(86, 316, "#d9573f", 1.25) + home(318, 316, "#2f6fb3", 1.25) + at(306, 104, 0, shape("M-40 18C-66 18-66-14-40-16-38-46-4-50 8-30 28-40 48-24 44-4 60 2 58 18 44 18z", "#22333b") + shape("M4 18L-14 42H-2L-8 62 16 34H4L12 18z", "#eda320"));
+  } },
 };
 
 /** A game's picture. It fills its box and crops what does not fit. */

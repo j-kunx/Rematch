@@ -11,6 +11,7 @@ import imposter from "./imposter-lobby.js";
 import lastcard from "./lastcard-lobby.js";
 import stadtlandfluss from "./stadtlandfluss-lobby.js";
 import typerace from "./typerace-lobby.js";
+import cloudstead from "./cloudstead-lobby.js";
 
 // --- GeoBingo ---
 const COUNTRIES =
@@ -452,6 +453,6 @@ function poker(act) {
 }
 
 const lobbies = { geobingo, scribble, beatguess, fuse, golf, wordhints, geoduel, luegen, poker,
-  curves, blast, tanks, sketchphone, punchline, imposter, lastcard, stadtlandfluss, typerace };
+  curves, blast, tanks, sketchphone, punchline, imposter, lastcard, stadtlandfluss, typerace, cloudstead };
 /** Builds a game's settings. `act` runs a host action and tells whether it worked. */
 export const lobbyFor = (game, act, site) => lobbies[game](act, site);

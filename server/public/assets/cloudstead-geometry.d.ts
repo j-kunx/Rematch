@@ -1,0 +1,25 @@
+export type Point = { x: number; y: number };
+export type Cell = [q: number, r: number];
+export type Port = { center: Point; normal: Point; middle: Point; corners: Point[]; piers: [Point, Point][] };
+export type Layout = {
+  cells: Cell[]; vertices: string[]; edges: string[]; coast: string[];
+  vertexEdges: Map<string, string[]>;
+  portAnchor(edge: string): Port;
+  portFits(edge: string): boolean;
+  bounds(ports?: string[]): Point & { width: number; height: number };
+};
+export const R: number;
+export const G: number;
+export const COAST: number;
+export const SIZE: { house: number; city: number; medallion: number; harbour: number; art: number };
+export function hexCenter(q: number, r: number): Point;
+export function artAnchors(q: number, r: number): [Point, Point];
+export function hexCorners(q: number, r: number, grow?: number): Point[];
+export function hexVertices(q: number, r: number): string[];
+export function hexEdges(q: number, r: number): string[];
+export function vertexPosition(id: string): Point;
+export function edgeVertices(id: string): [string, string];
+export function edgeEndpoints(id: string): [Point, Point];
+export function edgeHexes(id: string): [Cell, Cell];
+export function createLayout(cells: Cell[]): Layout;
+export function verify(layout: Layout, ports: string[]): { name: string; ok: boolean; detail: string }[];
