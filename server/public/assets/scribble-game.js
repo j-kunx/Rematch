@@ -17,7 +17,8 @@ const setText = (element, text) => {
 };
 const ICONS = {
   brush: '<path d="M4 20c4 0 6-1 6-4a3 3 0 0 0-6 0c0 2-1 3-2 3 .5.7 1 1 2 1zM9 13 19 3l2 2-10 10"/>',
-  fill: '<path d="m11 3 8 8-8 8-8-8zM3.5 11h15M20.5 15s2 2.5 2 4a2 2 0 0 1-4 0c0-1.5 2-4 2-4z"/>',
+  // A tipped pail with its handle up, and paint running out over the rim
+  fill: '<g stroke-width="1.9" transform="rotate(24 11 13)"><path d="M4 9.5C4 0 18 0 18 9.5"/><path fill="currentColor" d="M4 10.5 5.6 21q5.4 1.6 10.8 0L18 10.5q-7 3.6-14 0z"/><ellipse cx="11" cy="9.5" rx="7" ry="2.3"/></g><path fill="currentColor" stroke-width="1.2" d="M20.8 14.5s1.8 3 1.8 4.6a1.8 1.8 0 0 1-3.6 0c0-1.6 1.8-4.6 1.8-4.6z"/>',
   undo: '<path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/>',
   clear: '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15"/>',
   like: '<path d="M7 11v10H3V11zM7 11l4-8c2 0 3 1 3 3l-1 4h6a2 2 0 0 1 2 2.5l-2 7A2 2 0 0 1 17 21H7"/>',
@@ -352,7 +353,7 @@ function overlayContent() {
   if (phase === "round") return [el("h1", "", `Round ${round}`)];
   if (phase === "choosing" && drawer === you && choices) {
     const buttons = choices.map((choice, i) => {
-      const button = el("button", "btn", choice);
+      const button = el("button", "", choice);
       button.type = "button";
       button.addEventListener("click", () => socket.emit("choose", i));
       return button;
