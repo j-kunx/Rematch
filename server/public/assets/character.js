@@ -122,6 +122,9 @@ const creature = ([color, mouth, eye, hair]) => {
     ${mouths[mouth](second)}${hairs[hair](second, skin)}${eyes[eye](second, skin, shade)}`;
 };
 
+/** The colour of a character's skin. */
+export const skinOf = ([color]) => colors[color][0];
+
 /** Draws a character. */
 export const bust = (avatar) => drawing("0 0 200 200", creature(avatar));
 

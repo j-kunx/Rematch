@@ -134,7 +134,7 @@ function render() {
     lobby = lobbyFor(state.game, act, site);
     $("settings").replaceChildren(...lobby.elements);
   }
-  lobby.show(state.lobby, isHost, state.language);
+  lobby.show(state.lobby, isHost, state.language, state);
   setText($("title"), isHost ? game.name : `${hostName} picked ${game.name}`);
   setText($("about"), game.about);
   setText($("wait"), `Waiting for ${hostName} to start`);

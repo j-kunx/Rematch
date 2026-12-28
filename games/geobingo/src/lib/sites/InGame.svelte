@@ -8,6 +8,7 @@
   import { mount, onMount } from "svelte";
 
   import { api } from "$lib/js/api";
+  import { exclude } from "$lib/js/excluded";
 
   let fullscreenButton = false;
   function fullscreen() {
@@ -19,20 +20,16 @@
     }
   }
 
-  let click = localStorage.getItem("click");
   let hidePlayers = localStorage.getItem("hide");
   let mapOptions = {
     center: { lat: 0, lng: 0 },
     zoom: 2,
     disableDefaultUI: true,
     zoomControl: false,
+    streetViewControl: true,
+    // The game runs in a frame, where Google Maps otherwise only zooms with Ctrl held.
+    gestureHandling: "greedy",
   };
-
-  if ($api.game.currentPhase.onlyOfficialCoverage) {
-    mapOptions["streetViewControl"] = false;
-  } else {
-    mapOptions["streetViewControl"] = true;
-  }
 
   onMount(() => {
     $map.wait.then(() => {
@@ -57,43 +54,10 @@
         // 	restriction: { latLngBounds: countryBounds, strictBounds: false }
         // });
       }
-      if (click || $api.game.currentPhase.onlyOfficialCoverage) {
-        const infowindow = new google.maps.InfoWindow({
-          content: "Press space to look around here",
-          headerDisabled: true,
-        });
-        let marker = new google.maps.Marker({});
-        infowindow.open({
-          anchor: marker,
-          map: $map.map,
-          shouldFocus: true,
-        });
-
-        google.maps.event.addListener($map.map, "click", function (event) {
-          $map.svs
-            .getPanorama(
-              $api.game.currentPhase.onlyOfficialCoverage
-                ? {
-                    location: event.latLng,
-                    radius: 1000,
-                    source: google.maps.StreetViewSource.OUTDOOR,
-                    preference: google.maps.StreetViewPreference.NEAREST,
-                  }
-                : {
-                    location: event.latLng,
-                    radius: 1000,
-                    preference: google.maps.StreetViewPreference.NEAREST,
-                  }
-            )
-            .then((p) => {
-              console.log(p);
-              $map.pano = p.data.location.pano;
-
-              marker.setPosition(p.data.location.latLng);
-              marker.setMap($map.map);
-            })
-            .catch((e) => console.log(e));
-        });
+      const { excluded } = $api.game.currentPhase;
+      if (excluded.length) {
+        // The server refuses photos from there in any case.
+        exclude($map.map, $map.sv, excluded).catch((e) => console.error("Could not load the excluded countries", e));
       }
 
       let BackToMapElement = document.createElement("div");
@@ -101,9 +65,7 @@
 
       mount(MapButtons, {
         target: MapButtonsElement,
-        props: {
-          onlyOfficialCoverage: $api.game.currentPhase.onlyOfficialCoverage,
-        },
+        props: {},
       });
       mount(BackToMap, {
         target: BackToMapElement,

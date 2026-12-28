@@ -46,7 +46,7 @@
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `GeoBingo ${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `Geo Bingo ${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -58,7 +58,7 @@
       <div class="story">
         <div class="text">
           <h1>Final scores</h1>
-          {#if isHost}
+          {#if isHost && captures.length}
             <p>Something counted wrong? <button class="link" on:click={() => phase.backToGameOver()}>Go back to the photos</button></p>
           {/if}
         </div>

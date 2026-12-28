@@ -11,13 +11,18 @@
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "^6.0.1",
     "@fontsource/bagel-fat-one": "^6.0.0",
+    "@rapideditor/country-coder": "^6.0.0",
     "express": "^5.2.0",
     "socket.io": "^4.8.3",
+    "three": "^0.188.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2",
     "zod": "^4.3.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^24.0.0",
+    "@types/topojson-client": "^3.1.5",
     "socket.io-client": "^4.8.3",
     "typescript": "^6.0.0"
   }

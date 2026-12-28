@@ -1,13 +1,32 @@
 import express, { type NextFunction, type Request, type Response } from "express";
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { attachBeatGuessr, type LoadTrack } from "./beatguessr/index.ts";
+import { loadTrack } from "./beatguessr/previews.ts";
+import { changeBeatGuessr } from "./beatguessr/settings.ts";
 import type { Config } from "./config.ts";
+import { countryAreas, countryMap } from "./geobingo/countries.ts";
+import { attachGolf } from "./golf/index.ts";
+import { changeGolf, fillTeams, shuffleTeams } from "./golf/settings.ts";
+import { attachFuse } from "./fuse/index.ts";
+import { changeFuse } from "./fuse/settings.ts";
 import { attachGeoBingo } from "./geobingo/index.ts";
 import { LANGUAGES } from "./geobingo/words.ts";
-import { GAMES, Rooms, type GameId, type Room } from "./rooms.ts";
+import { attachGeoDuel } from "./geoduel/index.ts";
+import { areaCodes } from "./geoduel/places.ts";
+import { changeGeoDuel } from "./geoduel/settings.ts";
+import { attachLuegen } from "./luegen/index.ts";
+import { changeLuegen } from "./luegen/settings.ts";
+import { GAMES, Rooms, teamsOf, type GameId, type Room } from "./rooms.ts";
+import { attachPoker } from "./poker/index.ts";
+import { changePoker } from "./poker/settings.ts";
 import { attachScribble } from "./scribble/index.ts";
 import { changeScribble, splitWords } from "./scribble/settings.ts";
+import { attachWordhints } from "./wordhints/index.ts";
+import { changeWordhints } from "./wordhints/settings.ts";
 import { isSameOrigin, RateLimiter, safeNext } from "./security.ts";
 import { cleanAvatar, cleanName, Sessions, type Session } from "./session.ts";
 
@@ -36,9 +55,11 @@ const GEOBINGO_CSP = [
   "frame-ancestors 'self'",
 ].join("; ");
 
-export function createApp(config: Config) {
+/** `loadMusic` finds the clips for Beat Guessr. Tests bring their own. */
+export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
   const app = express();
   const server = http.createServer(app);
+  server.setMaxListeners(30); // Every game adds its own
   const sessions = new Sessions(config);
   const gameEvents = (game: GameId) => ({
     kick(code: string, id: string): boolean {
@@ -60,7 +81,14 @@ export function createApp(config: Config) {
     },
   });
   const scribble = attachScribble(server, sessions, gameEvents("scribble"));
-  const games = { geobingo, scribble };
+  const beatguessr = attachBeatGuessr(server, sessions, gameEvents("beatguessr"), loadMusic);
+  const fuse = attachFuse(server, sessions, gameEvents("fuse"));
+  const golf = attachGolf(server, sessions, gameEvents("golf"));
+  const luegen = attachLuegen(server, sessions, gameEvents("luegen"));
+  const poker = attachPoker(server, sessions, gameEvents("poker"));
+  const wordhints = attachWordhints(server, sessions);
+  const geoduel = attachGeoDuel(server, config.googleMapsKey, sessions, gameEvents("geoduel"));
+  const games = { geobingo, scribble, beatguessr, fuse, golf, wordhints, geoduel, luegen, poker };
   const rooms = new Rooms({
     created: (room, host) => geobingo.open(room.code, host, room.language),
     joined(room, person) {
@@ -80,6 +108,27 @@ export function createApp(config: Config) {
     },
     lobby(room, isHost) {
       if (room.game === "geobingo") return geobingo.lobby(room.code);
+      if (room.game === "beatguessr") return { ...room.beatguessr, points: beatguessr.points(room.code) };
+      if (room.game === "fuse") return { ...room.fuse, points: fuse.points(room.code) };
+      if (room.game === "golf") {
+        fillTeams(room.teams, room.members.keys(), room.golf.teams);
+        return { ...room.golf, picks: Object.fromEntries(room.teams), points: golf.points(room.code) };
+      }
+      if (room.game === "geoduel") {
+        fillTeams(room.teams, room.members.keys(), teamsOf(room));
+        return { ...room.geoduel, picks: Object.fromEntries(room.teams), points: geoduel.points(room.code) };
+      }
+      if (room.game === "luegen") return { ...room.luegen, points: luegen.points(room.code) };
+      if (room.game === "poker") return { ...room.poker, points: poker.points(room.code) };
+      if (room.game === "wordhints") {
+        const { ownWords, ...settings } = room.wordhints;
+        return {
+          ...settings,
+          ownWordCount: splitWords(ownWords).length,
+          points: wordhints.points(room.code),
+          ...(isHost && { ownWords }),
+        };
+      }
       const { ownWords, ...settings } = room.scribble;
       // Reading the words in advance would spoil the guessing.
       return {
@@ -150,6 +199,8 @@ export function createApp(config: Config) {
     avatar: session.avatar,
     sourceUrl: config.sourceUrl,
     regions: Boolean(config.regionKey),
+    /** Countries that Geo Duel can be played in. */
+    areas: areaCodes,
   });
 
   api.post("/login", (req, res) => {
@@ -184,8 +235,19 @@ export function createApp(config: Config) {
     res.setHeader("Set-Cookie", sessions.cookieFor(session));
     geobingo.rename(session.id, name);
     scribble.update(session);
+    beatguessr.update(session);
+    fuse.update(session);
+    wordhints.update(session);
+    luegen.update(session);
+    poker.update(session);
+    golf.update(session);
+    geoduel.update(session);
     rooms.updatePerson(session);
     res.json(me(session));
+  });
+  api.get("/countries", (_req, res) => {
+    res.setHeader("Cache-Control", "private, no-cache");
+    res.json(countryMap);
   });
   api.post("/invite", (_req, res) => void res.json({ invite: sessions.createInvite() }));
   api.post("/logout", (_req, res) => {
@@ -220,47 +282,90 @@ export function createApp(config: Config) {
     rooms.leave(roomOf(res), sessionOf(res).id);
     res.json({});
   });
-  roomApi.use((_req, res, next) => {
-    if (roomOf(res).host === sessionOf(res).id) return next();
-    res.status(403).json({ error: "Only the host can do this." });
-  });
-  /** Runs a host action. It returns an error message if it did not work. */
-  const hostAction = (name: string, action: (room: Room, body: Record<string, unknown>) => string | undefined) =>
+  /** Runs an action on the room. It returns an error message if it did not work. */
+  const roomAction = (name: string, action: (room: Room, body: Record<string, unknown>) => string | undefined) =>
     roomApi.post(`/${name}`, (req, res) => {
       const error = action(roomOf(res), req.body ?? {});
       if (error) return void res.status(400).json({ error });
       rooms.update(roomOf(res));
       res.json({});
     });
-  hostAction("choose", (room, { game }) => {
+  const requireHost = (_req: Request, res: Response, next: NextFunction) => {
+    if (roomOf(res).host === sessionOf(res).id) return next();
+    res.status(403).json({ error: "Only the host can do this." });
+  };
+  // The host can let everyone change the words. All other actions below are only for the host.
+  roomApi.use("/words", (req, res, next) => (geobingo.guestWords(roomOf(res).code) ? next() : requireHost(req, res, next)));
+  roomAction("words", (room, body) => (room.playing ? "End the current game first." : geobingo.words(room.code, body)));
+  // Everyone picks their own team. The host can move others too.
+  roomApi.post("/team", (req, res) => {
+    const room = roomOf(res);
+    const you = sessionOf(res).id;
+    const { id = you, team } = req.body ?? {};
+    if (id !== you && room.host !== you) return void res.status(403).json({ error: "Only the host can do this." });
+    const error = room.playing ? "End the current game first."
+      : !room.members.has(id) ? "This player is not in the room."
+        : !Number.isInteger(team) || team < 0 || team >= teamsOf(room) ? "This team does not exist." : undefined;
+    if (error) return void res.status(400).json({ error });
+    room.teams.set(id, team);
+    rooms.update(room);
+    res.json({});
+  });
+  roomApi.use(requireHost);
+  roomAction("choose", (room, { game }) => {
     const id = GAMES.find((g) => g === game);
     if (!id) return "This game does not exist.";
     if (room.playing) return "End the current game first.";
     room.game = id;
   });
-  hostAction("language", (room, { language }) => {
+  roomAction("language", (room, { language }) => {
     const lang = LANGUAGES.find((l) => l === language);
     if (!lang) return "This language is not available.";
     room.language = lang;
     geobingo.setLanguage(room.code, lang);
   });
-  hostAction("settings", (room, body) => {
+  roomAction("settings", (room, body) => {
     if (room.playing) return "End the current game first.";
-    return room.game === "geobingo" ? geobingo.change(room.code, body) : changeScribble(room.scribble, body);
+    if (room.game === "geobingo") return geobingo.change(room.code, body);
+    if (room.game === "beatguessr") return changeBeatGuessr(room.beatguessr, body);
+    if (room.game === "luegen") return changeLuegen(room.luegen, body);
+    if (room.game === "poker") return changePoker(room.poker, body);
+    if (room.game === "wordhints") return changeWordhints(room.wordhints, body);
+    if (room.game === "geoduel") return changeGeoDuel(room.geoduel, body);
+    if (room.game === "golf") return changeGolf(room.golf, body);
+    return room.game === "fuse" ? changeFuse(room.fuse, body) : changeScribble(room.scribble, body);
   });
-  hostAction("words", (room, body) => (room.playing ? "End the current game first." : geobingo.words(room.code, body)));
-  hostAction("stop", (room) => {
+  roomAction("shuffle", (room) => {
+    if (room.playing) return "End the current game first.";
+    shuffleTeams(room.teams, room.members.keys(), teamsOf(room));
+  });
+  roomAction("stop", (room) => {
     if (room.playing) games[room.playing.game].stop(room.code);
     room.playing = null;
   });
-  hostAction("host", (room, { id }) => (rooms.makeHost(room, String(id)) ? undefined : "This player is not in the room."));
-  hostAction("kick", (room, { id }) => (kick(room, String(id)) ? undefined : "This player cannot be removed."));
-  hostAction("start", (room) => {
+  roomAction("host", (room, { id }) => (rooms.makeHost(room, String(id)) ? undefined : "This player is not in the room."));
+  roomAction("kick", (room, { id }) => (kick(room, String(id)) ? undefined : "This player cannot be removed."));
+  roomAction("start", (room) => {
     if (room.playing) return;
     const people = [...room.members.values()];
+    fillTeams(room.teams, room.members.keys(), teamsOf(room));
     const error = room.game === "geobingo"
       ? geobingo.start(room.code, people, room.host)
-      : scribble.start(room.code, people, room.host, room.language, room.scribble);
+      : room.game === "beatguessr"
+        ? beatguessr.start(room.code, people, room.beatguessr)
+      : room.game === "luegen"
+        ? luegen.start(room.code, people, room.luegen)
+      : room.game === "poker"
+        ? poker.start(room.code, people, room.poker)
+      : room.game === "wordhints"
+        ? wordhints.start(room.code, people, room.host, room.language, room.wordhints)
+      : room.game === "fuse"
+        ? fuse.start(room.code, people, room.language, room.fuse)
+        : room.game === "golf"
+          ? golf.start(room.code, people, room.teams, room.golf)
+          : room.game === "geoduel"
+            ? geoduel.start(room.code, people, room.teams, room.geoduel)
+          : scribble.start(room.code, people, room.host, room.language, room.scribble);
     if (!error) room.playing = { game: room.game, url: `/${room.game}/` };
     return error;
   });
@@ -272,6 +377,16 @@ export function createApp(config: Config) {
   });
   const socketIo = fileURLToPath(new URL("client-dist/socket.io.esm.min.js", import.meta.resolve("socket.io/package.json")));
   app.get("/assets/socket.io.js", (_req, res) => res.sendFile(socketIo));
+  const three = path.dirname(fileURLToPath(import.meta.resolve("three")));
+  for (const file of ["three.module.js", "three.core.js"]) {
+    let zipped: Buffer | undefined; // A fifth of the size
+    app.get(`/assets/${file}`, (req, res) => {
+      res.vary("Accept-Encoding");
+      if (!req.acceptsEncodings("gzip")) return void res.sendFile(path.join(three, file), { maxAge: "1d" });
+      zipped ??= gzipSync(readFileSync(path.join(three, file)));
+      res.set({ "Content-Encoding": "gzip", "Cache-Control": "public, max-age=86400" }).type("js").send(zipped);
+    });
+  }
   app.use("/assets", hub, express.static(path.join(publicDir, "assets")));
   app.get("/room/:code", hub, requireSession, (req, res) => {
     const room = rooms.get(req.params.code);
@@ -284,7 +399,7 @@ export function createApp(config: Config) {
     app.get(`/fonts/${name}.woff2`, (_req, res) => res.sendFile(target, { maxAge: "30d" }));
   }
   // Games run in a frame on the room page, which is part of this site.
-  app.use(["/geobingo", "/scribble"], (_req, res, next) => {
+  app.use(["/geobingo", "/scribble", "/beatguessr", "/fuse", "/golf", "/wordhints", "/geoduel", "/luegen", "/poker"], (_req, res, next) => {
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
     next();
   });
@@ -305,16 +420,36 @@ export function createApp(config: Config) {
     res.setHeader("Cache-Control", "no-store");
     res.type("js").send(`window.GEOBINGO=${JSON.stringify(settings).replaceAll("<", "\\u003c")};`);
   });
+  geo.get("/borders.json", (req, res) => {
+    res.setHeader("Cache-Control", "private, no-cache");
+    res.json(countryAreas(String(req.query.codes ?? "").split(",")));
+  });
   geo.use("/_app/immutable", express.static(path.join(geobingoDir, "_app/immutable"), { immutable: true, maxAge: "1y" }));
   geo.use(express.static(geobingoDir, { cacheControl: false, setHeaders: (res) => res.setHeader("Cache-Control", "private, no-cache") }));
   app.use("/geobingo", geo);
 
-  // --- Scribble ---
-  app.get("/scribble/", requireSession, (_req, res) => {
-    res.setHeader("Content-Security-Policy", HUB_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
+  // --- Geo Duel ---
+  app.get("/geoduel/", requireSession, (_req, res) => {
+    res.setHeader("Content-Security-Policy", GEOBINGO_CSP); // It needs Google Maps too
     res.setHeader("Cache-Control", "no-store");
-    res.sendFile(path.join(publicDir, "scribble.html"));
+    res.sendFile(path.join(publicDir, "geoduel.html"));
   });
+
+  // --- Beat Guessr ---
+  app.get("/beatguessr/media/:name", requireSession, (req, res) => {
+    const file = beatguessr.file(String(req.params.name));
+    if (!file) return void res.status(404).send("Page not found.");
+    res.set("Cache-Control", "no-store").type(file.type).send(file.body);
+  });
+
+  // --- All games that need nothing but this site ---
+  for (const game of ["scribble", "beatguessr", "fuse", "golf", "wordhints", "luegen", "poker"]) {
+    app.get(`/${game}/`, requireSession, (_req, res) => {
+      res.setHeader("Content-Security-Policy", HUB_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
+      res.setHeader("Cache-Control", "no-store");
+      res.sendFile(path.join(publicDir, `${game}.html`));
+    });
+  }
 
   app.use((_req, res) => void res.status(404).send("Page not found."));
   app.use((err: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
@@ -331,5 +466,5 @@ export function createApp(config: Config) {
     socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
   });
 
-  return { server, scribble, geobingo, rooms, sessions };
+  return { server, poker, luegen, geoduel, wordhints, scribble, beatguessr, fuse, golf, geobingo, rooms, sessions };
 }

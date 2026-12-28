@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Word Hints on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/wordhints.css" />
+    <script src="/assets/wordhints-game.js" type="module"></script>
+  </head>
+  <body class="wordhints">
+    <section class="crew crew0" id="crew0"></section>
+    <main id="middle">
+      <div id="seats" hidden></div>
+      <ul id="field" hidden></ul>
+    </main>
+    <section class="crew crew1" id="crew1"></section>
+    <div id="bar" hidden>
+      <div id="said" role="status"></div>
+      <b id="clock" hidden></b>
+      <form id="hint" autocomplete="off" hidden>
+        <input id="word" type="text" maxlength="30" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
+        <select id="count"></select>
+        <button class="btn" id="send"></button>
+      </form>
+      <button class="btn" type="button" id="pass" hidden></button>
+      <button class="btn go" type="button" id="again" hidden></button>
+      <button class="key" type="button" id="sound"></button>
+      <p id="refused" role="alert"></p>
+    </div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

@@ -7,13 +7,15 @@ import { after, before, test } from "node:test";
 import { io, type Socket } from "socket.io-client";
 import { createApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
+import { countryAreas, countryAt, countryMap } from "../src/geobingo/countries.ts";
 import { Rooms } from "../src/rooms.ts";
 import { safeNext } from "../src/security.ts";
 import { cleanName, PARTS, Sessions } from "../src/session.ts";
 
 const env = { SITE_PASSWORD: "correct horse", SESSION_SECRET: "s".repeat(32), GOOGLE_MAPS_API_KEY: "test-maps-key" };
 const config = { ...loadConfig(env), behindCloudflare: true };
-const app = createApp(config);
+/** Beat Guessr's music, without asking anyone on the internet. */
+const app = createApp(config, async () => ({ audio: { type: "audio/mpeg", body: Buffer.from("music") }, link: "https://www.deezer.com/track/1" }));
 let base = "";
 let ip = 0;
 
@@ -26,6 +28,13 @@ after(() => {
   app.rooms.close();
   app.geobingo.close();
   app.scribble.close();
+  app.beatguessr.close();
+  app.fuse.close();
+  app.wordhints.close();
+  app.luegen.close();
+  app.poker.close();
+  app.golf.close();
+  app.geoduel.close();
   app.server.closeAllConnections();
   app.server.close();
 });
@@ -111,7 +120,7 @@ test("the server refuses to start without a real password and secret", () => {
 });
 
 test("nothing but the login is reachable from outside", async () => {
-  for (const path of ["/geobingo/", "/geobingo/config.js", "/scribble/", "/api/me", "/room/ABCD", "/api/rooms/ABCD", "/api/rooms/ABCD/events"]) {
+  for (const path of ["/geobingo/", "/geobingo/config.js", "/scribble/", "/beatguessr/", "/beatguessr/media/abc", "/wordhints/", "/fuse/", "/golf/", "/geoduel/", "/luegen/", "/poker/", "/api/me", "/room/ABCD", "/api/rooms/ABCD", "/api/rooms/ABCD/events"]) {
     const res = await fetch(base + path, { redirect: "manual" });
     assert.equal(res.status, 401, path);
     assert.ok(!(await res.text()).includes("test-maps-key"));
@@ -288,6 +297,51 @@ test("the host sets up both games in the lobby", async () => {
   for (const page of [ann, bob]) page.close();
 });
 
+test("guests change words only while the host allows it", async () => {
+  const [annCookie, bobCookie] = [await login("Ann"), await login("Bob")];
+  const code = await createRoom(annCookie);
+  const ann = await enter(annCookie, code);
+  const add = { op: "add", text: "Blimp" };
+  assert.equal(await act(bobCookie, code, "words", add), 403, "not in the room yet");
+  const bob = await enter(bobCookie, code);
+  assert.equal(await act(bobCookie, code, "words", add), 403);
+  assert.equal(await act(annCookie, code, "settings", { guestWords: true }), 200);
+  assert.equal(await act(bobCookie, code, "words", add), 200);
+  await ann.when((s) => s.lobby.guestWords && s.lobby.words.at(-1).text === "Blimp");
+  assert.equal(await act(bobCookie, code, "settings", { minutes: 5 }), 403, "only the words are shared");
+  assert.equal(await act(bobCookie, code, "start"), 403);
+  assert.equal(await act(annCookie, code, "settings", { guestWords: false }), 200);
+  assert.equal(await act(bobCookie, code, "words", add), 403);
+  for (const page of [ann, bob]) page.close();
+});
+
+test("photos from excluded countries do not count", async () => {
+  // Overseas places follow the map in the lobby: drawn on their own, or part of their country.
+  const places: [number, number, string | undefined][] = [
+    [52.52, 13.4, "DE"], [64.18, -51.7, "GL"], [55.68, 12.57, "DK"], [-21.1, 55.5, "FR"], [28.1, -15.4, "ES"],
+    [42.66, 21.16, "XK"], [35.25, 33.3, "CY"], [27.1, -13.2, "MA"], [40.7, -74, "US"], [40, -40, undefined],
+  ];
+  for (const [lat, long, code] of places) assert.equal(countryAt(lat, long), code, `${lat}, ${long}`);
+  for (const { code, name } of countryMap.countries) assert.ok(countryAreas([code]).features.length, `${name} has borders`);
+
+  const cookie = await login("Ann");
+  const code = await createRoom(cookie);
+  const page = await enter(cookie, code);
+  assert.equal(await act(cookie, code, "settings", { excluded: ["XX"] }), 400);
+  assert.equal(await act(cookie, code, "settings", { excluded: ["DE", "FR", "DE"] }), 200);
+  assert.deepEqual((await page.when((s) => s.lobby.excluded.length > 0)).lobby.excluded, ["DE", "FR"]);
+  assert.equal(await act(cookie, code, "start"), 200);
+  const socket = await connect(cookie);
+  const at = (lat: number, long: number) => ({ pano: { pano: "p", pov: { heading: 0, pitch: 0 } }, position: { lat, long } });
+  assert.match((await socket.emitWithAck("capture", 0, at(52.52, 13.4))).error, /Germany/);
+  assert.deepEqual(await socket.emitWithAck("capture", 0, at(52.23, 21)), {});
+  assert.deepEqual(await socket.emitWithAck("capture", 0, at(52.52, 13.4)), {}, "taking a photo back works anywhere");
+  const [, game] = (await socket.emitWithAck("init")).playerAndGame;
+  assert.deepEqual([game.excluded, game.captures], [["DE", "FR"], []]);
+  socket.close();
+  page.close();
+});
+
 test("a character comes along from signing in to every room", async () => {
   const { PARTS: drawn } = await import(new URL("../public/assets/character.js", import.meta.url).href);
   assert.deepEqual(PARTS, drawn, "the server knows every drawn part");
@@ -380,4 +434,274 @@ test("Scribble starts from its room, and its page and connection are protected",
     http.get(`${base}/elsewhere/ws`, { headers }, (res) => resolve(res.resume().statusCode!)).on("error", reject);
   });
   assert.equal(upgrade, 403);
+});
+
+test("Short Fuse runs from the lobby to a passed bomb", async () => {
+  const [annCookie, bobCookie] = [await login("Ann"), await login("Bob")];
+  const code = await createRoom(annCookie);
+  const ann = await enter(annCookie, code);
+  assert.equal(await act(annCookie, code, "choose", { game: "fuse" }), 200);
+  assert.equal(await act(annCookie, code, "settings", { lives: 1, level: "easy" }), 200);
+  assert.equal(await act(annCookie, code, "settings", { lives: 9 }), 400);
+  assert.equal(await act(annCookie, code, "language", { language: "en" }), 200);
+  assert.equal(await act(annCookie, code, "start"), 400, "nobody to pass it to");
+  const bob = await enter(bobCookie, code);
+  await bob.when((s) => s.lobby.lives === 1 && s.lobby.level === "easy");
+  await assert.rejects(connect("rematch=nope", base, "fuse"));
+  await assert.rejects(connect(annCookie, "https://evil.example", "fuse"));
+  const sockets = [await connect(annCookie, base, "fuse"), await connect(bobCookie, base, "fuse")];
+  let state: any;
+  sockets[0]!.on("state", (next) => (state = next));
+  const when = async (check: () => boolean) => {
+    for (let i = 0; i < 600 && !(state && check()); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(state && check(), JSON.stringify(state));
+  };
+  assert.equal(await act(annCookie, code, "start"), 200);
+  assert.deepEqual((await bob.when((s) => s.playing !== null)).playing, { game: "fuse", url: "/fuse/" });
+  await when(() => state.phase === "turn");
+  const holder = state.holder === ann.state.you ? 0 : 1;
+  for (const junk of [null, {}, 5, "x".repeat(500)]) sockets[holder]!.emit("word", junk);
+  const { dictionary } = await import("../src/fuse/dictionary.ts");
+  sockets[holder]!.emit("word", dictionary("en").example(state.prompt, new Set()));
+  await when(() => state.turn === 2);
+  assert.equal(await act(annCookie, code, "kick", { id: bob.state.you }), 200);
+  await when(() => state.phase === "end");
+  assert.equal(state.winner, ann.state.you);
+  assert.equal(await act(annCookie, code, "stop"), 200);
+  const lobby = await ann.when((s) => s.playing === null);
+  assert.equal(lobby.lobby.points[ann.state.you], 1);
+  const page = await fetch(`${base}/fuse/`, { headers: { cookie: annCookie } });
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN");
+  for (const socket of sockets) socket.close();
+  for (const open of [ann, bob]) open.close();
+});
+
+test("Geo Duel starts with two teams and asks a browser for a place", async () => {
+  const [annCookie, bobCookie] = [await login("Ann"), await login("Bob")];
+  const code = await createRoom(annCookie);
+  const [ann, bob] = [await enter(annCookie, code), await enter(bobCookie, code)];
+  assert.equal(await act(annCookie, code, "choose", { game: "geoduel" }), 200);
+  for (const [body, status] of [[{ area: "DE", movement: "still" }, 200], [{ area: "XX" }, 400], [{ health: 1 }, 400]] as const) {
+    assert.equal(await act(annCookie, code, "settings", body), status);
+  }
+  const { picks } = (await bob.when((s) => s.lobby.area === "DE")).lobby;
+  assert.notEqual(picks[ann.state.you], picks[bob.state.you]);
+  assert.equal(await act(bobCookie, code, "team", { team: 2 }), 400);
+  assert.equal(await act(bobCookie, code, "team", { team: picks[ann.state.you] }), 200);
+  assert.equal(await act(annCookie, code, "start"), 400, "nobody to play against");
+  assert.equal(await act(annCookie, code, "shuffle"), 200);
+
+  const socket = await connect(bobCookie, base, "geoduel");
+  const find = once(socket as any, "find");
+  assert.equal(await act(annCookie, code, "start"), 200);
+  const { id, points: [point] } = (await find)[0];
+  for (const junk of [null, {}, "x", Infinity]) for (const event of ["pin", "guess", "found"]) socket.emit(event, junk, junk);
+  const intro = new Promise<any>((resolve) => socket.on("state", (s) => s.phase === "intro" && resolve(s)));
+  socket.emit("found", id, { pano: "abc", heading: 90, ...point });
+  assert.deepEqual((await intro).place, { pano: "abc", heading: 90 });
+  await assert.rejects(connect("rematch=nope", base, "geoduel"));
+  const page = await fetch(`${base}/geoduel/`, { headers: { cookie: annCookie } });
+  assert.match(page.headers.get("content-security-policy")!, /googleapis\.com.*frame-ancestors 'self'/);
+  assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN");
+  socket.close();
+  for (const open of [ann, bob]) open.close();
+});
+
+test("Mini Golf starts with the teams from the lobby", async () => {
+  const [annCookie, bobCookie] = [await login("Ann"), await login("Bob")];
+  const code = await createRoom(annCookie);
+  const [ann, bob] = [await enter(annCookie, code), await enter(bobCookie, code)];
+  const [annId, bobId] = [ann.state.you, bob.state.you];
+  assert.equal(await act(annCookie, code, "choose", { game: "golf" }), 200);
+  assert.equal(await act(annCookie, code, "settings", { teams: 2, format: "shared" }), 200);
+  assert.equal(await act(annCookie, code, "settings", { teams: 5 }), 400);
+  const { picks } = (await bob.when((s) => s.lobby.teams === 2)).lobby;
+  assert.notEqual(picks[annId], picks[bobId], "new teams are even");
+
+  assert.equal(await act(bobCookie, code, "team", { team: picks[annId] }), 200);
+  assert.equal(await act(annCookie, code, "start"), 400, "nobody to play against");
+  assert.equal(await act(bobCookie, code, "team", { id: annId, team: 1 }), 403, "guests only move themselves");
+  assert.equal(await act(bobCookie, code, "shuffle"), 403);
+  assert.equal(await act(bobCookie, code, "team", { team: 2 }), 400);
+  assert.equal(await act(annCookie, code, "team", { id: bobId, team: picks[bobId] }), 200);
+
+  const socket = await connect(bobCookie, base, "golf");
+  const hole = once(socket as any, "hole");
+  const state = once(socket as any, "state");
+  assert.equal(await act(annCookie, code, "start"), 200);
+  assert.equal((await hole)[0].hole.name, "Garden Gate");
+  assert.equal((await state)[0].sides.length, 2);
+  for (const junk of [null, {}, "x", Infinity]) socket.emit("shoot", junk, junk, junk);
+  assert.equal(await act(bobCookie, code, "team", { team: 0 }), 400, "teams are fixed during a game");
+  assert.equal(await act(annCookie, code, "stop"), 200);
+  await bob.when((s) => s.playing === null);
+  await assert.rejects(connect("rematch=nope", base, "golf"));
+  const page = await fetch(`${base}/golf/`, { headers: { cookie: annCookie } });
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-security-policy")!, /frame-ancestors 'self'/);
+  const three = await fetch(`${base}/assets/three.module.js`);
+  assert.match(await three.text(), /from ?["']\.\/three\.core\.js["']/);
+  socket.close();
+  for (const open of [ann, bob]) open.close();
+});
+
+test("Word Hints runs from the lobby to the first dig, in German", async () => {
+  const cookies = [await login("Ann"), await login("Bob")];
+  const code = await createRoom(cookies[0]!);
+  const ann = await enter(cookies[0]!, code);
+  assert.equal(await act(cookies[0]!, code, "choose", { game: "wordhints" }), 200);
+  assert.equal(await act(cookies[0]!, code, "start"), 400, "nobody to give hints to");
+  const bob = await enter(cookies[1]!, code);
+  assert.equal(await act(cookies[0]!, code, "settings", { ownWords: "Geheim", nests: 2 }), 200);
+  const lobby = (await bob.when((s) => s.lobby.nests === 2)).lobby;
+  assert.deepEqual([lobby.ownWordCount, lobby.ownWords], [1, undefined]);
+  await assert.rejects(connect("rematch=nope", base, "wordhints"));
+  const sockets = [await connect(cookies[0]!, base, "wordhints"), await connect(cookies[1]!, base, "wordhints")];
+  const states: any[] = [];
+  sockets.forEach((socket, i) => socket.on("state", (next) => (states[i] = next)));
+  const when = async (check: () => boolean) => {
+    for (let i = 0; i < 300 && !(states[0] && states[1] && check()); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(check(), JSON.stringify(states));
+  };
+  assert.equal(await act(cookies[0]!, code, "start"), 200);
+  await when(() => states[0].phase === "seats");
+  sockets[1]!.emit("begin");
+  sockets[0]!.emit("begin");
+  await when(() => states[1].phase === "hint");
+  assert.equal(states[0].language, "de");
+  const scout = states[0].plots[0].find === undefined ? 1 : 0;
+  const digger = 1 - scout;
+  for (const junk of [[], [5, 5], ["x".repeat(500), 1], ["Wort", 99]]) sockets[scout]!.emit("hint", ...junk);
+  sockets[scout]!.emit("hint", "Qwxyz", 1);
+  await when(() => states[digger].phase === "dig");
+  assert.equal(states[digger].plots[0].find, undefined);
+  const at = states[scout].plots.findIndex((plot: any) => plot.find === 0);
+  sockets[digger]!.emit("mark", at);
+  await when(() => states[scout].plots[at].marks.length === 1);
+  sockets[digger]!.emit("dig", at, states[digger].step);
+  await when(() => states[digger].plots[at].find === 0 && states[digger].left[0] === 8);
+  const page = await fetch(`${base}/wordhints/`, { headers: { cookie: cookies[0]! } });
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN");
+  for (const socket of sockets) socket.close();
+  for (const open of [ann, bob]) open.close();
+});
+
+test("Beat Guessr runs from the lobby to a clip that only players can fetch", async () => {
+  const cookies = [await login("Ann"), await login("Bob")];
+  const code = await createRoom(cookies[0]!);
+  const ann = await enter(cookies[0]!, code);
+  assert.equal(await act(cookies[0]!, code, "choose", { game: "beatguessr" }), 200);
+  assert.equal(await act(cookies[0]!, code, "settings", { packs: ["german"] }), 200);
+  assert.equal(await act(cookies[0]!, code, "settings", { packs: [] }), 400);
+  assert.equal(await act(cookies[0]!, code, "start"), 400, "nobody to play against");
+  const bob = await enter(cookies[1]!, code);
+  assert.deepEqual((await bob.when((s) => s.lobby.packs)).lobby.packs, ["german"]);
+  await assert.rejects(connect("rematch=nope", base, "beatguessr"));
+  const socket = await connect(cookies[1]!, base, "beatguessr");
+  let state: any;
+  const lines: any[] = [];
+  socket.on("state", (next) => (state = next));
+  socket.on("chat", (line) => lines.push(line));
+  assert.equal(await act(cookies[0]!, code, "start"), 200);
+  for (let i = 0; i < 300 && !(state?.audio && state.endsAt); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(state.phase, "ready");
+  const clip = await fetch(base + state.audio, { headers: { cookie: cookies[1]! } });
+  assert.equal(clip.headers.get("content-type"), "audio/mpeg");
+  assert.equal(await clip.text(), "music");
+  assert.equal((await fetch(base + state.audio)).status, 401);
+  for (const junk of [[], [5], ["x".repeat(5000)]]) socket.emit("chat", ...junk);
+  socket.emit("chat", "hello");
+  for (let i = 0; i < 300 && !lines.length; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(lines.map((line) => line.text), ["hello"]);
+  assert.equal(await act(cookies[0]!, code, "stop"), 200);
+  assert.equal((await fetch(base + state.audio, { headers: { cookie: cookies[1]! } })).status, 404, "clips are gone after the game");
+  const page = await fetch(`${base}/beatguessr/`, { headers: { cookie: cookies[0]! } });
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN");
+  socket.close();
+  for (const open of [ann, bob]) open.close();
+});
+
+test("Lügen runs from the lobby to a doubted card", async () => {
+  const [annCookie, bobCookie] = [await login("Ann"), await login("Bob")];
+  const code = await createRoom(annCookie);
+  const ann = await enter(annCookie, code);
+  assert.equal(await act(annCookie, code, "choose", { game: "luegen" }), 200);
+  assert.equal(await act(annCookie, code, "settings", { deck: 52 }), 200);
+  assert.equal(await act(annCookie, code, "settings", { deck: 9 }), 400);
+  assert.equal(await act(annCookie, code, "start"), 400, "nobody to lie to");
+  const bob = await enter(bobCookie, code);
+  await bob.when((s) => s.lobby.deck === 52);
+  await assert.rejects(connect("rematch=nope", base, "luegen"));
+  await assert.rejects(connect(annCookie, "https://evil.example", "luegen"));
+  const sockets = [await connect(annCookie, base, "luegen"), await connect(bobCookie, base, "luegen")];
+  const states: any[] = [];
+  sockets.forEach((socket, i) => socket.on("state", (next) => (states[i] = next)));
+  const when = async (check: () => boolean) => {
+    for (let i = 0; i < 600 && !(states[0] && states[1] && check()); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(check(), JSON.stringify(states));
+  };
+  assert.equal(await act(annCookie, code, "start"), 200);
+  assert.deepEqual((await bob.when((s) => s.playing !== null)).playing, { game: "luegen", url: "/luegen/" });
+  await when(() => states.every((s) => s.phase === "turn"));
+  const first = states[0].holder === ann.state.you ? 0 : 1;
+  for (const junk of [null, {}, 5, [], ["x"], ["As0", 3]]) sockets[first]!.emit("lay", junk, "K");
+  const card = states[first].hand[0];
+  sockets[first]!.emit("lay", [card], card.slice(0, -2));
+  await when(() => states.every((s) => s.turn === 2 && s.pile === 1));
+  assert.ok(!JSON.stringify(states[1 - first]).includes(`"${card}"`), "the other player does not learn the card");
+  sockets[1 - first]!.emit("call");
+  await when(() => states.every((s) => s.phase === "reveal"));
+  assert.deepEqual([states[0].reveal.cards, states[0].reveal.lie], [[card], false]);
+  assert.equal(await act(annCookie, code, "kick", { id: bob.state.you }), 200);
+  await when(() => states[0].phase === "end");
+  assert.equal(states[0].winner, ann.state.you);
+  assert.equal(await act(annCookie, code, "stop"), 200);
+  assert.equal((await ann.when((s) => s.playing === null)).lobby.points[ann.state.you], 1);
+  const page = await fetch(`${base}/luegen/`, { headers: { cookie: annCookie } });
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN");
+  for (const socket of sockets) socket.close();
+  for (const open of [ann, bob]) open.close();
+});
+
+test("poker runs from the lobby to a won pot", async () => {
+  const [annCookie, bobCookie] = [await login("Ann"), await login("Bob")];
+  const code = await createRoom(annCookie);
+  const ann = await enter(annCookie, code);
+  assert.equal(await act(annCookie, code, "choose", { game: "poker" }), 200);
+  assert.equal(await act(annCookie, code, "settings", { stack: 1000 }), 200);
+  assert.equal(await act(annCookie, code, "settings", { stack: 7 }), 400);
+  assert.equal(await act(annCookie, code, "start"), 400, "nobody to play against");
+  const bob = await enter(bobCookie, code);
+  await assert.rejects(connect("rematch=nope", base, "poker"));
+  await assert.rejects(connect(annCookie, "https://evil.example", "poker"));
+  const sockets = [await connect(annCookie, base, "poker"), await connect(bobCookie, base, "poker")];
+  const states: any[] = [];
+  sockets.forEach((socket, i) => socket.on("state", (next) => (states[i] = next)));
+  const when = async (check: () => boolean) => {
+    for (let i = 0; i < 800 && !(states[0] && states[1] && check()); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(check(), JSON.stringify(states));
+  };
+  assert.equal(await act(annCookie, code, "start"), 200);
+  assert.deepEqual((await bob.when((s) => s.playing !== null)).playing, { game: "poker", url: "/poker/" });
+  await when(() => states.every((s) => s.phase === "turn"));
+  const first = states[0].holder === ann.state.you ? 0 : 1;
+  for (const junk of [[], ["fold"], ["steal", 1, 1], ["raise", -5, 1], ["raise", 0.5, 1]]) sockets[first]!.emit("act", ...junk);
+  sockets[first]!.emit("act", "raise", 100, states[first].turn);
+  await when(() => states.every((s) => s.turn === 2));
+  const cards = states[first].players.find((p: any) => p.id === states[first].you).cards;
+  assert.equal(cards.length, 2);
+  for (const card of cards) assert.ok(!JSON.stringify(states[1 - first]).includes(`"${card}"`), "the other player does not learn the cards");
+  sockets[1 - first]!.emit("act", "fold", 0, 2);
+  await when(() => states.every((s) => s.phase === "result"));
+  assert.equal(states[0].players.find((p: any) => p.won).won, 40);
+  assert.equal(await act(annCookie, code, "stop"), 200);
+  const page = await fetch(`${base}/poker/`, { headers: { cookie: annCookie } });
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN");
+  for (const socket of sockets) socket.close();
+  for (const open of [ann, bob]) open.close();
 });

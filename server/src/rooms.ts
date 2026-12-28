@@ -1,10 +1,17 @@
 import { randomInt } from "node:crypto";
 import type { ServerResponse } from "node:http";
+import { defaultBeatGuessr, type BeatGuessrSettings } from "./beatguessr/settings.ts";
+import { defaultGolf, type GolfSettings, type Teams } from "./golf/settings.ts";
+import { defaultFuse, type FuseSettings } from "./fuse/settings.ts";
 import type { Language } from "./geobingo/words.ts";
+import { defaultGeoDuel, type GeoDuelSettings } from "./geoduel/settings.ts";
+import { defaultLuegen, type LuegenSettings } from "./luegen/settings.ts";
+import { defaultPoker, type PokerSettings } from "./poker/settings.ts";
 import { defaultScribble, type ScribbleSettings } from "./scribble/settings.ts";
 import type { Avatar } from "./session.ts";
+import { defaultWordhints, type WordhintsSettings } from "./wordhints/settings.ts";
 
-export const GAMES = ["geobingo", "scribble"] as const;
+export const GAMES = ["geobingo", "scribble", "beatguessr", "fuse", "golf", "wordhints", "geoduel", "luegen", "poker"] as const;
 export type GameId = (typeof GAMES)[number];
 export type Person = { id: string; name: string; avatar: Avatar };
 type Member = Person & { streams: Set<ServerResponse>; awayTimer?: NodeJS.Timeout | undefined };
@@ -19,9 +26,21 @@ export type Room = {
   game: GameId;
   language: Language;
   readonly scribble: ScribbleSettings;
+  readonly beatguessr: BeatGuessrSettings;
+  readonly fuse: FuseSettings;
+  readonly wordhints: WordhintsSettings;
+  readonly luegen: LuegenSettings;
+  readonly poker: PokerSettings;
+  readonly golf: GolfSettings;
+  readonly geoduel: GeoDuelSettings;
+  /** Teams for Golf and Geo Duel. */
+  readonly teams: Teams;
   playing: { game: GameId; url: string } | null;
   lastActive: number;
 };
+
+/** How many teams the chosen game has. 0: none. */
+export const teamsOf = (room: Room): number => (room.game === "geoduel" ? 2 : room.golf.teams);
 
 /** What the games need to know about a room. */
 export type RoomEvents = {
@@ -91,7 +110,8 @@ export class Rooms {
     while (this.#rooms.has(code));
     const room: Room = {
       code, host: host.id, members: new Map(), banned: new Set(),
-      game: "geobingo", language, scribble: defaultScribble(), playing: null, lastActive: Date.now(),
+      game: "geobingo", language, scribble: defaultScribble(), beatguessr: defaultBeatGuessr(), fuse: defaultFuse(), wordhints: defaultWordhints(), luegen: defaultLuegen(), poker: defaultPoker(),
+      golf: defaultGolf(), geoduel: defaultGeoDuel(), teams: new Map(), playing: null, lastActive: Date.now(),
     };
     this.#rooms.set(code, room);
     this.#events.created(room, host);

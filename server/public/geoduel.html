@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Geo Duel on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/geoduel.css" />
+    <script src="/geobingo/config.js"></script>
+    <script src="/assets/geoduel-game.js" type="module"></script>
+  </head>
+  <body class="geoduel">
+    <main id="view" aria-label="Street View"><div id="street"></div></main>
+    <div id="shield" hidden></div>
+
+    <div id="hud">
+      <section class="side" id="mine"></section>
+      <div class="middle">
+        <p id="round"></p>
+        <p id="clock" role="timer" hidden></p>
+      </div>
+      <section class="side" id="theirs"></section>
+    </div>
+
+    <div id="tools">
+      <button class="key" type="button" id="compass" title="Face north (N)" aria-label="Face north"></button>
+      <button class="key moves" type="button" id="checkpoint" title="Set a checkpoint (C)" aria-label="Set a checkpoint"></button>
+      <button class="key moves" type="button" id="undo" title="Undo move (Z)" aria-label="Undo move"></button>
+      <button class="key moves" type="button" id="home" title="Return to start (R)" aria-label="Return to start"></button>
+      <button class="key" type="button" id="sound"></button>
+    </div>
+
+    <section id="guess" aria-label="Your guess" data-size="2">
+      <div class="sizes">
+        <button class="key" type="button" id="larger" title="Larger map" aria-label="Larger map"></button>
+        <button class="key" type="button" id="smaller" title="Smaller map" aria-label="Smaller map"></button>
+        <button class="key" type="button" id="stay" title="Keep the map open" aria-label="Keep the map open" aria-pressed="false"></button>
+      </div>
+      <div id="map"></div>
+      <button class="btn go" type="button" id="lock" disabled></button>
+    </section>
+    <button class="btn" type="button" id="open">Map</button>
+
+    <section id="result" aria-live="polite" hidden></section>
+    <div id="overlay" aria-live="polite"><h1>Loading</h1></div>
+    <div class="notices">
+      <p id="connection" role="status"></p>
+      <p id="error" role="alert"></p>
+    </div>
+  </body>
+</html>

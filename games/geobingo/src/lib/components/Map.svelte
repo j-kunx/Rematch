@@ -69,7 +69,6 @@
         mapOptions
       );
       $map.sv = $map.map.getStreetView();
-      $map.svs = new google.maps.StreetViewService();
     })
     .catch((reason) => {
       // Probably @googlemaps/js-api-loader

@@ -75,6 +75,18 @@ test("locations stay secret during a round and names stay secret in anonymous vo
   assert.equal(state.captures[0]?.player, null);
 });
 
+test("a round without photos shows its result instead of vanishing", (t) => {
+  const { game, ended } = setup(t);
+  game.start();
+  game.end();
+  assert.equal(game.phase, "score");
+  assert.deepEqual(ended, [], "the room stays in the game");
+  game.backToVoting();
+  assert.equal(game.phase, "score", "there are no photos to go back to");
+  game.nextRound();
+  assert.deepEqual(ended, ["lobby"]);
+});
+
 test("captures need a real word", (t) => {
   const { game, host } = setup(t);
   game.start();

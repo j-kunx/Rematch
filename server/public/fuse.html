@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Short Fuse on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/fuse.css" />
+    <script src="/assets/fuse-game.js" type="module"></script>
+  </head>
+  <body class="fuse">
+    <button class="key" type="button" id="sound"></button>
+    <main id="stage">
+      <div id="crowd">
+        <ul id="players" aria-label="Players"></ul>
+        <div id="arrow" aria-hidden="true" hidden></div>
+        <div id="keg" aria-hidden="true" hidden><div class="hop"><div class="body"><b id="letters"></b></div></div></div>
+        <div id="burst" aria-hidden="true" hidden></div>
+      </div>
+    </main>
+    <form id="answer" autocomplete="off">
+      <p id="task" aria-live="polite"></p>
+      <input id="text" type="text" maxlength="40" aria-labelledby="task" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
+      <p id="hint" role="status"></p>
+    </form>
+    <div id="overlay" aria-live="polite" hidden></div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

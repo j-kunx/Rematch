@@ -1,0 +1,385 @@
+/* The card game. Colours, buttons and dialogs come from style.css, the cards from cards.css. */
+.luegen {
+  --back: #96399c;
+  --card: 4.3rem;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+#sound {
+  --key: var(--panel);
+  position: fixed;
+  z-index: 3;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* Cards */
+.card.back {
+  background: var(--back);
+}
+
+/* Players around the table. Left and top come from the script. */
+#table {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+#players {
+  --face: 4rem;
+  --seat: 8rem;
+}
+#players.many {
+  --face: 3.2rem;
+  --seat: 6.6rem;
+}
+#players li {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  width: var(--seat);
+  line-height: 1.25;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+#players .face {
+  width: var(--face);
+  margin: 0;
+  transform-origin: 50% 100%;
+  transition: transform 160ms;
+}
+#players .holder .face {
+  transform: scale(1.15);
+}
+#players .hit .face {
+  animation: shake 420ms 700ms;
+}
+#players .name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#players .holder .name {
+  color: #ffd04d;
+}
+#players .count {
+  color: var(--soft);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+#players .last-card .count {
+  color: var(--alert);
+}
+#players .out .face {
+  opacity: 0.35;
+}
+#players .away .name::after {
+  content: " (away)";
+  color: var(--soft);
+}
+#players .said {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% - 1.1rem);
+  padding: 0.1rem 0.6rem;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--page);
+  font-weight: 750;
+  white-space: nowrap;
+}
+#players .watching {
+  top: 2.4rem;
+  width: 3.4rem;
+  font-size: 0.7rem;
+}
+#players .watching .face {
+  width: 2rem;
+}
+
+/* The pile */
+#middle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  transform: translate(-50%, -50%);
+}
+#pile {
+  position: relative;
+  width: var(--card);
+  height: calc(var(--card) / 0.7);
+}
+#pile .card,
+#middle .flying {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+#middle .flying {
+  left: calc(50% - var(--card) / 2);
+}
+#claim {
+  min-height: 2.4rem;
+  margin-top: 1.1rem;
+  font: 1.9rem/1.2 Bagel, sans-serif;
+}
+.revealing #pile,
+.revealing #claim {
+  opacity: 0.12;
+}
+#shown {
+  position: absolute;
+  z-index: 2;
+  inset: 50% auto auto 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.7rem;
+  transform: translate(-50%, -50%);
+}
+#shown .row {
+  display: flex;
+  gap: 0.4rem;
+}
+#shown .card {
+  animation: flip 380ms ease-out backwards;
+}
+#shown .card:nth-child(2) {
+  animation-delay: 90ms;
+}
+#shown .card:nth-child(3) {
+  animation-delay: 180ms;
+}
+#shown .card:nth-child(4) {
+  animation-delay: 270ms;
+}
+#shown strong {
+  font: 2.4rem/1.1 Bagel, sans-serif;
+  white-space: nowrap;
+  animation: pop 260ms 650ms ease-out backwards;
+}
+#shown.lie strong {
+  color: var(--logo);
+}
+#shown.truth strong {
+  color: #8fdc6a;
+}
+
+/* Your cards and what you can do */
+#mine {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: start;
+  gap: 0.6rem;
+  min-height: 14.5rem;
+  padding: 0.9rem 12px calc(1rem + env(safe-area-inset-bottom));
+  background: var(--panel);
+  text-align: center;
+}
+#mine.empty {
+  min-height: 5rem;
+}
+#clock {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.3rem;
+}
+#clock i {
+  display: block;
+  height: 100%;
+  background: var(--soft);
+  transform-origin: 0 50%;
+}
+.turn #clock i {
+  background: #ffd04d;
+}
+#task {
+  min-height: 1.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+#news {
+  color: #ffd04d;
+  font-weight: 650;
+}
+#news:empty {
+  display: none;
+}
+#ranks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+}
+#ranks button {
+  min-width: 2.6rem;
+  height: 2.4rem;
+  border-radius: 9px;
+  background: var(--page);
+  font: 1.25rem/1 Bagel, sans-serif;
+}
+#ranks button[aria-pressed="true"] {
+  background: #ffd04d;
+  color: #26272b;
+}
+#ranks button:disabled {
+  opacity: 0.3;
+  text-decoration: line-through;
+  cursor: default;
+}
+#actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem;
+}
+/* Keeps its place, so the cards below do not jump */
+#actions.idle {
+  visibility: hidden;
+}
+.empty #actions {
+  display: none;
+}
+#actions .btn {
+  min-height: 2.75rem;
+  font-size: 1.125rem;
+}
+#hand {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-top: 0.8rem;
+}
+#hand li {
+  width: var(--step);
+}
+#hand li.last {
+  width: var(--card);
+}
+#hand.rows li {
+  height: calc(var(--card) * 0.95);
+}
+#hand.rows {
+  padding-bottom: calc(var(--card) * 0.48);
+}
+#hand button {
+  display: block;
+  border-radius: calc(var(--card) * 0.11);
+  transition: transform 110ms;
+}
+#hand button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+#hand button[aria-pressed="true"] {
+  transform: translateY(-0.8rem);
+}
+#hand button[aria-pressed="true"] .card {
+  box-shadow: 0 0 0 3px #ffd04d, 0 2px 4px #0005;
+}
+@media (hover: hover) {
+  #hand button[aria-pressed="false"]:hover {
+    transform: translateY(-0.3rem);
+  }
+}
+
+#overlay {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: #03081df2;
+  text-align: center;
+}
+#overlay h1 {
+  font: 2.8rem/1.1 Bagel, sans-serif;
+  letter-spacing: normal;
+}
+#overlay p {
+  color: var(--soft);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.portrait {
+  width: 9rem;
+}
+
+@keyframes flip {
+  from {
+    transform: rotateY(90deg) scale(1.1);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes shake {
+  25%,
+  75% {
+    transform: translateX(-0.35rem);
+  }
+  50% {
+    transform: translateX(0.35rem);
+  }
+}
+
+@media (max-width: 700px), (max-height: 700px) {
+  .luegen {
+    --card: 3.4rem;
+  }
+  #players {
+    --face: 2.9rem;
+    --seat: 5.6rem;
+    font-size: 0.88rem;
+  }
+  #players.many {
+    --face: 2.4rem;
+    --seat: 4.6rem;
+    font-size: 0.8rem;
+  }
+  #players .count {
+    font-size: 0.8rem;
+  }
+  #claim {
+    min-height: 1.6rem;
+    margin-top: 0.8rem;
+    font-size: 1.3rem;
+  }
+  #shown strong {
+    font-size: 1.7rem;
+  }
+  #mine {
+    gap: 0.45rem;
+    min-height: 12.5rem;
+    padding-top: 0.7rem;
+  }
+  #task {
+    font-size: 1rem;
+  }
+  #ranks button {
+    min-width: 2.3rem;
+    height: 2.2rem;
+    font-size: 1.1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .luegen * {
+    animation: none !important;
+  }
+}

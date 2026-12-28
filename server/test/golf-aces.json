@@ -1,0 +1,416 @@
+{
+ "Garden Gate": [
+  {
+   "angle": 4.808,
+   "power": 0.925,
+   "chip": false,
+   "t": 2.931
+  },
+  {
+   "angle": 4.116,
+   "power": 0.846,
+   "chip": false,
+   "t": 3.043
+  },
+  {
+   "angle": 4.628,
+   "power": 0.937,
+   "chip": false,
+   "t": 9.601
+  },
+  {
+   "angle": 4.492,
+   "power": 0.778,
+   "chip": true,
+   "t": 0.592
+  },
+  {
+   "angle": 4.72,
+   "power": 0.8,
+   "chip": true,
+   "t": 2.542
+  }
+ ],
+ "Compost Corner": [
+  {
+   "angle": 5.498,
+   "power": 0.97,
+   "chip": true,
+   "t": 2.737
+  },
+  {
+   "angle": 5.339,
+   "power": 0.865,
+   "chip": true,
+   "t": 4.617
+  },
+  {
+   "angle": 5.329,
+   "power": 0.993,
+   "chip": true,
+   "t": 1.891
+  }
+ ],
+ "Wheelbarrow Ramp": [
+  {
+   "angle": 4.334,
+   "power": 0.83,
+   "chip": false,
+   "t": 2.637
+  },
+  {
+   "angle": 4.867,
+   "power": 0.978,
+   "chip": false,
+   "t": 2.197
+  },
+  {
+   "angle": 4.952,
+   "power": 0.756,
+   "chip": true,
+   "t": 3.119
+  }
+ ],
+ "Hose Reel": [
+  {
+   "angle": 5.562,
+   "power": 0.846,
+   "chip": false,
+   "t": 1.679
+  },
+  {
+   "angle": 5.672,
+   "power": 0.704,
+   "chip": false,
+   "t": 5.769
+  },
+  {
+   "angle": 3.466,
+   "power": 0.947,
+   "chip": false,
+   "t": 10.145
+  },
+  {
+   "angle": 5.636,
+   "power": 0.537,
+   "chip": true,
+   "t": 8.541
+  }
+ ],
+ "Sprinkler": [
+  {
+   "angle": 4.198,
+   "power": 0.914,
+   "chip": true,
+   "t": 0.392
+  }
+ ],
+ "Pond Hop": [
+  {
+   "angle": 5.148,
+   "power": 0.93,
+   "chip": false,
+   "t": 0.751
+  },
+  {
+   "angle": 4.929,
+   "power": 0.939,
+   "chip": false,
+   "t": 6.978
+  },
+  {
+   "angle": 5.084,
+   "power": 0.981,
+   "chip": false,
+   "t": 5.234
+  },
+  {
+   "angle": 4.492,
+   "power": 0.778,
+   "chip": true,
+   "t": 0.592
+  }
+ ],
+ "Pick a Row": [
+  {
+   "angle": 4.867,
+   "power": 0.978,
+   "chip": false,
+   "t": 2.197
+  },
+  {
+   "angle": 4.72,
+   "power": 0.8,
+   "chip": true,
+   "t": 2.542
+  },
+  {
+   "angle": 4.821,
+   "power": 0.814,
+   "chip": true,
+   "t": 4.905
+  }
+ ],
+ "Mole Holes": [
+  {
+   "angle": 4.981,
+   "power": 0.986,
+   "chip": false,
+   "t": 3.648
+  },
+  {
+   "angle": 5.283,
+   "power": 0.915,
+   "chip": false,
+   "t": 0.463
+  }
+ ],
+ "Over the Shed": [
+  {
+   "angle": 4.867,
+   "power": 0.978,
+   "chip": false,
+   "t": 2.197
+  },
+  {
+   "angle": 4.061,
+   "power": 0.86,
+   "chip": false,
+   "t": 9.088
+  },
+  {
+   "angle": 4.116,
+   "power": 0.846,
+   "chip": false,
+   "t": 3.043
+  },
+  {
+   "angle": 4.883,
+   "power": 0.696,
+   "chip": true,
+   "t": 10.494
+  }
+ ],
+ "Gangway": [
+  {
+   "angle": 4.287,
+   "power": 0.742,
+   "chip": false,
+   "t": 4.247
+  },
+  {
+   "angle": 4.72,
+   "power": 0.8,
+   "chip": true,
+   "t": 2.542
+  }
+ ],
+ "Stacked Crates": [
+  {
+   "angle": 4.401,
+   "power": 0.92,
+   "chip": false,
+   "t": 10.595
+  },
+  {
+   "angle": 4.167,
+   "power": 0.907,
+   "chip": true,
+   "t": 3.968
+  },
+  {
+   "angle": 4.246,
+   "power": 0.873,
+   "chip": true,
+   "t": 9.162
+  }
+ ],
+ "Crane Shift": [
+  {
+   "angle": 4.702,
+   "power": 0.86,
+   "chip": false,
+   "t": 10.409
+  },
+  {
+   "angle": 4.936,
+   "power": 0.692,
+   "chip": false,
+   "t": 1.061
+  },
+  {
+   "angle": 4.488,
+   "power": 0.846,
+   "chip": true,
+   "t": 6.652
+  }
+ ],
+ "Slipway": [
+  {
+   "angle": 1.304,
+   "power": 0.871,
+   "chip": false,
+   "t": 5.028
+  },
+  {
+   "angle": 5.114,
+   "power": 0.566,
+   "chip": false,
+   "t": 4.449
+  },
+  {
+   "angle": 4.222,
+   "power": 0.945,
+   "chip": false,
+   "t": 5.741
+  },
+  {
+   "angle": 4.594,
+   "power": 0.922,
+   "chip": false,
+   "t": 11.322
+  },
+  {
+   "angle": 4.522,
+   "power": 0.844,
+   "chip": true,
+   "t": 3.322
+  }
+ ],
+ "Conveyor": [
+  {
+   "angle": 5.571,
+   "power": 0.998,
+   "chip": false,
+   "t": 10.89
+  },
+  {
+   "angle": 4.567,
+   "power": 0.662,
+   "chip": false,
+   "t": 5.394
+  },
+  {
+   "angle": 5.231,
+   "power": 0.942,
+   "chip": true,
+   "t": 7.547
+  },
+  {
+   "angle": 5.354,
+   "power": 0.982,
+   "chip": true,
+   "t": 10.687
+  }
+ ],
+ "Three Decks": [
+  {
+   "angle": 5.027,
+   "power": 0.854,
+   "chip": false,
+   "t": 5.798
+  },
+  {
+   "angle": 4.952,
+   "power": 0.836,
+   "chip": false,
+   "t": 6.236
+  },
+  {
+   "angle": 4.637,
+   "power": 0.845,
+   "chip": false,
+   "t": 4.846
+  },
+  {
+   "angle": 4.872,
+   "power": 0.767,
+   "chip": false,
+   "t": 3.78
+  },
+  {
+   "angle": 5.003,
+   "power": 0.882,
+   "chip": true,
+   "t": 10.52
+  }
+ ],
+ "Cold Store": [
+  {
+   "angle": 5.347,
+   "power": 0.671,
+   "chip": false,
+   "t": 3.941
+  },
+  {
+   "angle": 5.752,
+   "power": 0.98,
+   "chip": false,
+   "t": 3.366
+  },
+  {
+   "angle": 5.715,
+   "power": 0.474,
+   "chip": false,
+   "t": 10.508
+  },
+  {
+   "angle": 3.674,
+   "power": 0.631,
+   "chip": true,
+   "t": 10.08
+  },
+  {
+   "angle": 4.092,
+   "power": 0.435,
+   "chip": true,
+   "t": 5.975
+  }
+ ],
+ "Lock Gates": [
+  {
+   "angle": 4.709,
+   "power": 0.833,
+   "chip": false,
+   "t": 8.976
+  },
+  {
+   "angle": 4.869,
+   "power": 0.915,
+   "chip": true,
+   "t": 5.747
+  }
+ ],
+ "Lamp Tower": [
+  {
+   "angle": 3.107,
+   "power": 0.482,
+   "chip": false,
+   "t": 1.294
+  },
+  {
+   "angle": 6.176,
+   "power": 0.854,
+   "chip": false,
+   "t": 3.513
+  },
+  {
+   "angle": 0.003,
+   "power": 0.694,
+   "chip": false,
+   "t": 0.337
+  },
+  {
+   "angle": 0.618,
+   "power": 0.864,
+   "chip": false,
+   "t": 8.31
+  },
+  {
+   "angle": 2.886,
+   "power": 0.38,
+   "chip": true,
+   "t": 6.542
+  }
+ ]
+}

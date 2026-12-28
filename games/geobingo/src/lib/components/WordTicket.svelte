@@ -8,7 +8,7 @@
   import MaximizeIcon from "@lucide/svelte/icons/maximize";
   import { map } from "$lib/components/Map.svelte";
   import { api } from "$lib/js/api";
-  import { capitalize, clock } from "$lib/js/format";
+  import { capitalize, clock, joinNames } from "$lib/js/format";
   import { showToast } from "$lib/js/toast";
 
   /** Shows a fullscreen button if set. */
@@ -71,6 +71,8 @@
         <div class="clock" role="timer">{clock(left)}</div>
         <p>{found.size} of {words.length} found</p>
         {#if round.restriction}<p>Only in {placeName(round.restriction)}</p>{/if}
+        {#if round.excluded?.length > 2}<p>Not in the {round.excluded.length} red countries</p>
+        {:else if round.excluded?.length}<p>Not in {joinNames(round.excluded.map((val) => placeName({ key: "countryCode", val })))}</p>{/if}
       </div>
       {#if onFullscreen}
         <button class="key" title="Fullscreen" aria-label="Fullscreen" on:click={onFullscreen}><MaximizeIcon /></button>

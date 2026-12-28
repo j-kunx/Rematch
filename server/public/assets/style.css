@@ -884,3 +884,130 @@ dialog .link {
     transition: none !important;
   }
 }
+
+/* Lobby: GeoBingo's excluded countries */
+.countries {
+  width: min(64rem, calc(100% - 2.2rem));
+}
+.world {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--page);
+}
+.world > svg {
+  max-height: 58dvh;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.world path {
+  fill: #71747e;
+  stroke: var(--page);
+  stroke-width: 0.7;
+  vector-effect: non-scaling-stroke;
+}
+.world path:hover {
+  fill: #9295a0;
+}
+.world .out {
+  fill: var(--red);
+}
+.world .out:hover {
+  fill: var(--red-light);
+}
+.place {
+  position: absolute;
+  left: 0.7rem;
+  bottom: 0.6rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--page);
+  font-weight: 650;
+  pointer-events: none;
+}
+.place:empty {
+  display: none;
+}
+.zoom {
+  --key: var(--panel);
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: grid;
+  gap: 0.3rem;
+}
+.zoom .key {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.pickbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+.pickbar select {
+  max-width: 14rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--page);
+}
+.pickbar .go {
+  margin-left: auto;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 0.4rem;
+  /* Always the same height, so the map stays put while picking. */
+  height: 4.6rem;
+  overflow: auto;
+}
+.chips button {
+  padding: 0.25rem 0.7rem;
+  border-radius: 7px;
+  background: var(--page);
+  font-weight: 600;
+}
+
+/* Lobby: Mini Golf's teams */
+.teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0.4rem 0 0.8rem;
+}
+.teams .team {
+  min-height: 5.5rem;
+  padding: 0.5rem 0.8rem 0.7rem;
+  border-top: 5px solid var(--team);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.teams .team0 { --team: #ff5a45; }
+.teams .team1 { --team: #4d9bff; }
+.teams .team2 { --team: #ffd04d; }
+.teams .team3 { --team: #5fd068; }
+.teams h3 {
+  font-size: 1rem;
+}
+.teams li {
+  overflow-wrap: anywhere;
+}
+.teams li button {
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.teams .link:disabled {
+  color: var(--soft);
+  text-decoration: none;
+  cursor: default;
+}

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Beat Guessr on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/beatguessr.css" />
+    <script src="/assets/beatguessr-game.js" type="module"></script>
+  </head>
+  <body class="beat">
+    <div class="top">
+      <b id="clock" role="timer">0</b>
+      <span id="count"></span>
+      <label class="volume"><span id="volume-icon"></span><input id="volume" type="range" min="0" max="100" aria-label="Volume of the music" /></label>
+    </div>
+
+    <ul class="players" id="players" aria-label="Players"></ul>
+
+    <main class="stage">
+      <div class="show" id="show" aria-live="polite"></div>
+      <button class="btn go" type="button" id="unlock" hidden>Turn on the music</button>
+      <div class="bars" id="bars" aria-hidden="true"></div>
+    </main>
+
+    <section class="chat" aria-label="Chat">
+      <ol id="chat" role="log"></ol>
+      <form id="guess" autocomplete="off">
+        <input id="text" type="text" maxlength="100" placeholder="Your guess" aria-label="Your guess" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
+      </form>
+    </section>
+
+    <div class="notices"><p id="connection" role="status"></p><p id="error" role="alert"></p></div>
+  </body>
+</html>

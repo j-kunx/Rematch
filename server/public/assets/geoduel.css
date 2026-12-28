@@ -1,0 +1,556 @@
+/* The Street View duel. Colours, buttons and dialogs come from style.css. */
+.geoduel {
+  --team0: #d23a22;
+  --team1: #3566d6;
+  height: 100dvh;
+  overflow: hidden;
+}
+#view,
+#shield {
+  position: fixed;
+  inset: 0;
+  background: var(--page);
+}
+#shield {
+  background: none;
+}
+#street {
+  height: 100%;
+}
+/* Google's name stays visible, but its link would open the answer. */
+#view a {
+  pointer-events: none !important;
+}
+
+/* Health at the top, your own team on the left */
+#hud {
+  position: fixed;
+  z-index: 3;
+  inset: 0.7rem 0.8rem auto;
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) auto minmax(0, 26rem);
+  justify-content: space-between;
+  align-items: start;
+  gap: 1rem;
+  pointer-events: none;
+}
+.side {
+  --team: var(--team0);
+}
+.side.blue {
+  --team: var(--team1);
+}
+.health {
+  position: relative;
+  height: 2.3rem;
+  border: 3px solid var(--page);
+  border-radius: 9px;
+  background: var(--page);
+  overflow: hidden;
+}
+.health i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  background: #fff;
+  transition: transform 900ms 500ms ease-in;
+}
+.health i + i {
+  background: var(--team);
+  transition: transform 350ms ease-out;
+}
+#theirs .health i {
+  transform-origin: 100% 50%;
+}
+.health b {
+  position: absolute;
+  inset: 0;
+  padding: 0 0.7rem;
+  font: 1.35rem/1.95rem Bagel, sans-serif;
+  color: #fff;
+}
+#theirs .health b {
+  text-align: right;
+}
+.side.hit .health {
+  animation: shake 450ms;
+}
+.under {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+#theirs .under {
+  flex-direction: row-reverse;
+}
+.under ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+#theirs .under ul {
+  flex-direction: row-reverse;
+}
+.under li {
+  position: relative;
+  width: 2.7rem;
+  padding: 0.15rem;
+  border-radius: 9px;
+  background: var(--page);
+}
+.under li.away {
+  opacity: 0.45;
+}
+.under li.guessed {
+  box-shadow: 0 0 0 3px #57c98a;
+}
+.under li.guessed::after {
+  content: "";
+  position: absolute;
+  right: -0.25rem;
+  bottom: -0.25rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: #57c98a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 13 4 4 8-9' fill='none' stroke='%2326272b' stroke-width='4'/%3E%3C/svg%3E");
+}
+.under .multiplier {
+  padding: 0.1rem 0.55rem;
+  border-radius: 7px;
+  background: #ffd04d;
+  color: var(--page);
+  font: 1.15rem/1.5 Bagel, sans-serif;
+}
+.middle {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+}
+#round,
+#clock {
+  padding: 0.3rem 0.9rem;
+  border-radius: 9px;
+  background: var(--page);
+  font-weight: 700;
+  white-space: nowrap;
+}
+#clock {
+  font: 1.9rem/1.2 Bagel, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#clock.rush {
+  background: var(--red);
+  color: #fff;
+  font-size: 2.6rem;
+}
+#clock.beat {
+  animation: beat 300ms ease-out;
+}
+
+#tools {
+  --key: var(--page);
+  position: fixed;
+  z-index: 1;
+  left: 0.8rem;
+  bottom: 1.9rem;
+  display: grid;
+  gap: 0.4rem;
+}
+#tools .key {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+#compass svg {
+  width: 2rem;
+}
+
+/* The map in the corner grows under the pointer. */
+#guess {
+  position: fixed;
+  z-index: 2;
+  right: 0.9rem;
+  bottom: 1.6rem;
+  display: grid;
+  gap: 0.5rem;
+  width: 17rem;
+}
+#map {
+  height: 11rem;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--panel);
+  opacity: 0.65;
+}
+#guess .sizes {
+  --key: var(--page);
+  display: none;
+  gap: 0.35rem;
+}
+#guess .sizes .key {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+#guess .sizes .key[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--page);
+}
+#guess .sizes .key:disabled {
+  opacity: 0.4;
+}
+#guess.wide .sizes {
+  display: flex;
+}
+#guess.wide #map {
+  opacity: 1;
+}
+#guess.wide[data-size="1"] {
+  width: min(24rem, 90vw);
+}
+#guess.wide[data-size="1"] #map {
+  height: min(16rem, 55dvh);
+}
+#guess.wide[data-size="2"] {
+  width: min(36rem, 90vw);
+}
+#guess.wide[data-size="2"] #map {
+  height: min(24rem, 60dvh);
+}
+#guess.wide[data-size="3"] {
+  width: min(50rem, 90vw);
+}
+#guess.wide[data-size="3"] #map {
+  height: min(33rem, 65dvh);
+}
+#guess.wide[data-size="4"] {
+  width: min(70rem, 92vw);
+}
+#guess.wide[data-size="4"] #map {
+  height: min(46rem, 70dvh);
+}
+#lock {
+  width: 100%;
+}
+#open {
+  display: none;
+}
+
+/* The same map fills the page after a round. */
+.revealed #guess {
+  z-index: 1;
+  inset: 0;
+  display: block;
+  width: auto !important;
+}
+.revealed #map {
+  height: 100% !important;
+  border-radius: 0;
+  opacity: 1;
+}
+.revealed #tools,
+.revealed #open,
+.revealed #lock,
+.revealed .sizes {
+  display: none !important;
+}
+
+.pin {
+  --team: var(--team0);
+  position: absolute;
+  width: 2.9rem;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.pin.blue {
+  --team: var(--team1);
+}
+.pin .head {
+  position: relative;
+  padding: 0.15rem;
+  border: 3px solid var(--team);
+  border-radius: 50%;
+  background: #fff;
+  overflow: hidden;
+}
+.pin .head + i {
+  display: block;
+  width: 0;
+  margin: -2px auto 0;
+  border: 0.42rem solid transparent;
+  border-top: 0.7rem solid var(--team);
+  border-bottom: 0;
+}
+.pin.drop {
+  animation: drop 260ms ease-out;
+}
+.pin.open:not(.sure) {
+  opacity: 0.75;
+}
+.pin small {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  max-width: 9rem;
+  padding: 0 0.4rem;
+  border-radius: 5px;
+  background: var(--page);
+  color: var(--ink);
+  font: 650 0.8rem/1.5 Schibsted, sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.pin.answer {
+  z-index: 5;
+  width: 2.6rem;
+}
+
+#result {
+  position: fixed;
+  z-index: 3;
+  inset: auto 0 1.7rem;
+  width: min(44rem, calc(100% - 1.6rem));
+  margin: auto;
+  padding: 1rem 1.4rem 1.1rem;
+  border-radius: 12px;
+  background: var(--page);
+  text-align: center;
+}
+.duel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+.score {
+  --team: var(--team0);
+  overflow-wrap: anywhere;
+}
+.score.blue {
+  --team: var(--team1);
+}
+.score b,
+.damage b {
+  display: block;
+  font: 2.7rem/1.1 Bagel, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.score::after {
+  content: "";
+  display: block;
+  height: 5px;
+  margin-top: 0.45rem;
+  border-radius: 3px;
+  background: var(--team);
+}
+.damage small {
+  display: block;
+  white-space: nowrap;
+}
+.damage small,
+.score small,
+#result .next {
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+.damage {
+  opacity: 0;
+}
+.damage.show {
+  opacity: 1;
+  animation: beat 350ms ease-out;
+}
+.damage b {
+  color: #ffd04d;
+}
+#result h2 {
+  margin-bottom: 0.4rem;
+}
+#result .next {
+  margin-top: 0.7rem;
+}
+
+#overlay {
+  position: fixed;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 0.7rem;
+  padding: 1.5rem 1rem;
+  background: var(--page);
+  text-align: center;
+  overflow: auto;
+}
+#overlay h1 {
+  font: 3.6rem/1.1 Bagel, sans-serif;
+  letter-spacing: normal;
+}
+#overlay p {
+  color: var(--soft);
+  font-weight: 600;
+}
+.versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6rem;
+  margin: 0.8rem 0;
+}
+.versus > b {
+  font: 1.8rem/1 Bagel, sans-serif;
+}
+.versus ul {
+  --team: var(--team0);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9rem;
+  max-width: 24rem;
+  padding: 0.9rem;
+  border-radius: 12px;
+  background: var(--team);
+}
+.versus ul.blue {
+  --team: var(--team1);
+}
+.versus li {
+  width: 5.6rem;
+  color: #fff;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.versus.crowded li {
+  width: 3.6rem;
+  font-size: 0.85rem;
+}
+#overlay table {
+  width: min(42rem, 100%);
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+#overlay th,
+#overlay td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--panel);
+  text-align: right;
+}
+#overlay th {
+  color: var(--soft);
+  font-weight: 600;
+}
+#overlay :is(th, td):nth-child(-n + 2) {
+  text-align: left;
+}
+
+@keyframes beat {
+  from {
+    transform: scale(1.25);
+  }
+}
+@keyframes drop {
+  from {
+    margin-top: -1.2rem;
+    opacity: 0;
+  }
+}
+@keyframes shake {
+  25%,
+  75% {
+    transform: translateX(-0.5rem);
+  }
+  50% {
+    transform: translateX(0.5rem);
+  }
+}
+
+@media (max-width: 700px), (max-height: 480px) {
+  #hud {
+    inset: 0.4rem 0.4rem auto;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+  .health {
+    height: 1.8rem;
+  }
+  .health b {
+    padding: 0 0.4rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+  .under li {
+    width: 1.9rem;
+  }
+  #round {
+    padding: 0.2rem 0.5rem;
+    font-size: 0.85rem;
+  }
+  #clock {
+    font-size: 1.3rem;
+  }
+  #clock.rush {
+    font-size: 1.8rem;
+  }
+  #open {
+    position: fixed;
+    z-index: 2;
+    right: 0.7rem;
+    bottom: 1.9rem;
+    display: inline-flex;
+    min-height: 2.9rem;
+  }
+  #guess,
+  #guess.wide[data-size] {
+    display: none;
+    right: 0.4rem;
+    bottom: 1.6rem;
+    width: calc(100vw - 0.8rem);
+  }
+  #guess.wide[data-size] {
+    display: grid;
+  }
+  #guess.wide[data-size] #map {
+    height: 52dvh;
+  }
+  #guess.wide #larger,
+  #guess.wide #smaller {
+    display: none;
+  }
+  #guess.wide + #open {
+    display: none;
+  }
+  .score b,
+  .damage b {
+    font-size: 1.7rem;
+  }
+  #result {
+    padding: 0.7rem;
+  }
+  .duel {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  #overlay h1 {
+    font-size: 2.5rem;
+  }
+  .versus {
+    gap: 0.6rem;
+  }
+  .versus li {
+    width: 3.6rem;
+    font-size: 0.85rem;
+  }
+  #overlay th,
+  #overlay td {
+    padding: 0.35rem 0.3rem;
+    font-size: 0.85rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .geoduel * {
+    animation: none !important;
+  }
+}

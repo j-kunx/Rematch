@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Config } from "../config.ts";
 import { isSameOrigin, RateLimiter } from "../security.ts";
 import type { Avatar, Sessions } from "../session.ts";
+import { countryAt, countryName, isCountry } from "./countries.ts";
 import Game, { MAX_WORD_LENGTH, MAX_WORDS } from "./game.ts";
 import Player from "./player.ts";
 import { lookupRegion, REGION_KEYS } from "./region.ts";
@@ -30,8 +31,9 @@ const panoSchema = z.object({
 const settingsSchema = z
   .strictObject({
     minutes: z.int().min(1).max(60),
-    onlyOfficialCoverage: z.boolean(),
+    excluded: z.array(z.string().refine(isCountry)).max(300),
     anonVoting: z.boolean(),
+    guestWords: z.boolean(),
     restriction: z.strictObject({ key: z.enum(REGION_KEYS), val: z.string().regex(/^[A-Z]{2}$/) }).nullable(),
   })
   .partial();
@@ -139,8 +141,14 @@ export function attachGeoBingo(server: HttpServer, config: Config, sessions: Ses
     on("capture", z.tuple([index, panoSchema]), async ([i, pano], reply) => {
       const game = player.lobby;
       if (!game || game.phase !== "ingame") return reply({ error: "No round is running." });
+      // Taking a photo back is always fine.
+      const adding = !game.captures.some((c) => c.word === i && c.player === player);
+      const country = countryAt(pano.position.lat, pano.position.long);
+      if (adding && country && game.excluded.includes(country)) {
+        return reply({ error: `Photos from ${countryName(country)} do not count in this round.` });
+      }
       const { restriction } = game;
-      if (restriction && config.regionKey) {
+      if (adding && restriction && config.regionKey) {
         // If the lookup service is down, the capture counts and the group decides by voting.
         const region = await lookupRegion(config.regionKey, pano.position.lat, pano.position.long).catch(() => undefined);
         if (region && region[restriction.key] !== restriction.val) {
@@ -183,6 +191,8 @@ export function attachGeoBingo(server: HttpServer, config: Config, sessions: Ses
       lobbies.set(code, game);
     },
     lobby: (code: string) => lobbies.get(code)?.lobby(),
+    /** Whether the host lets everyone change the words. */
+    guestWords: (code: string) => lobbies.get(code)?.guestWords ?? false,
     /** Changes settings. Returns a message if that did not work, like `words` and `start`. */
     change(code: string, body: unknown): string | undefined {
       const game = inLobby(code);
@@ -191,8 +201,9 @@ export function attachGeoBingo(server: HttpServer, config: Config, sessions: Ses
       if (!data) return "This setting is not possible.";
       if (data.restriction && !config.regionKey) return "This server cannot limit places.";
       if (data.minutes !== undefined) game.time = data.minutes;
-      if (data.onlyOfficialCoverage !== undefined) game.onlyOfficialCoverage = data.onlyOfficialCoverage;
+      if (data.excluded !== undefined) game.excluded = [...new Set(data.excluded)];
       if (data.anonVoting !== undefined) game.anonVoting = data.anonVoting;
+      if (data.guestWords !== undefined) game.guestWords = data.guestWords;
       if (data.restriction !== undefined) game.restriction = data.restriction;
     },
     words(code: string, body: unknown): string | undefined {

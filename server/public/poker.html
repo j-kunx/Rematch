@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Poker on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/cards.css" />
+    <link rel="stylesheet" href="/assets/poker.css" />
+    <script src="/assets/poker-game.js" type="module"></script>
+  </head>
+  <body class="poker">
+    <div id="info"><b id="blinds"></b><span id="next"></span></div>
+    <button class="key" type="button" id="sound"></button>
+    <main id="table">
+      <div id="felt" aria-hidden="true"></div>
+      <div id="pot"><span id="pot-chips" aria-hidden="true"></span><b id="pot-count"></b></div>
+      <div id="board" role="group" aria-label="Cards on the table"></div>
+      <p id="news" role="status"></p>
+      <ul id="seats" aria-label="Players"></ul>
+      <div id="bets" aria-hidden="true"></div>
+      <div id="button" aria-hidden="true" hidden>D</div>
+    </main>
+    <section id="controls" aria-label="Your turn">
+      <div id="clock" aria-hidden="true"><i></i></div>
+      <p id="task" aria-live="polite"></p>
+      <div id="sizes" hidden>
+        <button class="size" type="button" id="half">Half pot</button>
+        <button class="size" type="button" id="full">Pot</button>
+        <button class="size" type="button" id="all">All in</button>
+        <input type="range" id="amount" step="10" aria-label="Amount" />
+      </div>
+      <div id="actions">
+        <button class="btn" type="button" id="fold">Fold</button>
+        <button class="btn" type="button" id="call"></button>
+        <button class="btn go" type="button" id="raise"></button>
+      </div>
+      <div id="ahead" role="group" aria-label="Decide ahead" hidden>
+        <button class="btn" type="button" id="ahead-fold" aria-pressed="false">Check or fold</button>
+        <button class="btn" type="button" id="ahead-call" aria-pressed="false">Call any bet</button>
+      </div>
+      <button class="btn" type="button" id="show" hidden>Show my cards</button>
+      <button class="btn go" type="button" id="back" hidden>I am back</button>
+    </section>
+    <div id="overlay" aria-live="polite" hidden></div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

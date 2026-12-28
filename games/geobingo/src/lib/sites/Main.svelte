@@ -4,7 +4,7 @@
 
 {#if $api.player}
   <div class="login">
-    <h1 class="logo">GeoBingo</h1>
+    <h1 class="logo">Geo Bingo</h1>
     <p>There is no round running. Rounds start in a room on Rematch.</p>
     <a class="btn go" href="/" target="_top">Back to Rematch</a>
     <p class="quiet">

@@ -1,0 +1,454 @@
+/* The word field with foxes and badgers. Colours, buttons and dialogs come from style.css. */
+.wordhints {
+  --fox: #c9561a;
+  --badger: #2f6fc2;
+  --earth: #75583d;
+  --nest: #f0bd25;
+  --grass: #3d6a45;
+  display: grid;
+  grid-template: "fox middle badger" minmax(0, 1fr) "bar bar bar" auto / minmax(11rem, 15rem) minmax(0, 1fr) minmax(11rem, 15rem);
+  gap: 0.8rem 1.1rem;
+  height: 100dvh;
+  padding: 0.3rem 1rem 0;
+  overflow: hidden;
+}
+.wordhints h3 {
+  margin: 0.6rem 0 0.25rem;
+  color: var(--soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.wordhints .btn {
+  padding: 0.4rem 0.9rem;
+}
+
+/* Crews */
+.crew0 {
+  --crew: var(--fox);
+}
+.crew1 {
+  --crew: var(--badger);
+}
+.crew {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: hidden;
+}
+#crew0 {
+  grid-area: fox;
+}
+#crew1 {
+  grid-area: badger;
+}
+.crew header {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  background: var(--crew);
+  color: #fff;
+}
+.crew header small {
+  font-weight: 600;
+}
+.left {
+  font: 2.6rem/1 Bagel, sans-serif;
+}
+.crew.active {
+  box-shadow: 0 0 0 3px var(--page), 0 0 0 6px var(--ink);
+}
+.crew .people {
+  padding: 0.2rem 0.9rem 0.8rem;
+}
+.wordhints .people {
+  display: block;
+  margin: 0;
+}
+.wordhints .people li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  font-size: 1rem;
+  text-align: left;
+}
+.wordhints .people small {
+  display: inline;
+}
+.who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.you .who {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.gone .mini {
+  opacity: 0.4;
+}
+.none {
+  color: var(--soft);
+  font-weight: 500 !important;
+}
+.mini {
+  flex: none;
+  width: 1.8rem;
+}
+.people .btn {
+  margin: 0.3rem 0 0.4rem;
+}
+.turns {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.9rem 0.7rem;
+  overflow: auto;
+  list-style: none;
+}
+.turns li {
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.dug {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.dug i {
+  width: 1.5rem;
+  padding: 0.15rem;
+  border-radius: 5px;
+  background: var(--find);
+}
+
+/* Before a round */
+#middle {
+  grid-area: middle;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+#seats {
+  display: grid;
+  gap: 1rem;
+  align-content: center;
+  max-width: 36rem;
+  min-height: 100%;
+  margin: auto;
+  padding: 1rem 0.3rem;
+}
+.choosing {
+  grid-template-rows: minmax(0, 1fr) 0;
+}
+.choosing .crew {
+  overflow: auto;
+}
+.rules {
+  display: grid;
+  gap: 0.6rem;
+  color: var(--soft);
+}
+.note {
+  min-height: 1.5rem;
+  font-weight: 700;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.1rem;
+}
+.wordhints .btn.go {
+  padding: 0.6rem 1.4rem;
+}
+
+/* The field */
+.find-0 {
+  --find: var(--fox);
+}
+.find-1 {
+  --find: var(--badger);
+}
+.find-earth {
+  --find: var(--earth);
+}
+.find-nest {
+  --find: var(--nest);
+}
+#field {
+  display: grid;
+  grid-template: repeat(5, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
+  gap: 0.55rem;
+  height: 100%;
+  max-height: 46rem;
+  padding: 0.3rem;
+}
+#field li {
+  container-type: size;
+  position: relative;
+  border-radius: 10px;
+  background: var(--grass);
+  box-shadow: inset 0 -5px 0 #0003;
+}
+.word {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 0.2rem;
+  border-radius: 10px;
+  color: #fff;
+  overflow-wrap: normal;
+  /* The script measures how wide the word is. */
+  font-size: clamp(0.5rem, calc((100cqi - 0.5rem) / var(--width)), 1.5rem);
+  font-weight: 750;
+  line-height: 1.1;
+  text-align: center;
+}
+.word::first-letter {
+  text-transform: none;
+}
+.word:disabled {
+  cursor: default;
+}
+.word:not(:disabled):hover {
+  background: #ffffff1f;
+}
+#field .marked {
+  outline: 3px solid var(--ink);
+}
+.marks {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  display: flex;
+  pointer-events: none;
+}
+.marks .mini {
+  width: min(1.7rem, 26cqh);
+}
+.wordhints .dig {
+  position: absolute;
+  bottom: 0.4rem;
+  left: 50%;
+  padding: 0.1rem 0.8rem;
+  font-size: clamp(0.75rem, 15cqi, 1rem);
+  transform: translateX(-50%);
+}
+.wordhints .dig:active {
+  transform: translate(-50%, 3px);
+}
+.sign {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: min(1.7rem, 28cqh);
+  pointer-events: none;
+}
+/* What a scout sees, and everyone after the round */
+#field [class*="find-"] {
+  background: var(--find);
+}
+#field .find-nest {
+  background: repeating-linear-gradient(-45deg, var(--nest) 0 14px, #d99f0f 14px 28px);
+}
+#field .find-nest .word {
+  color: #231d10;
+}
+/* Dug up: a hole with the find in it */
+#field .dug {
+  box-shadow: inset 0 6px 0 #0005;
+  animation: dig 320ms ease-out;
+}
+.dug .word {
+  align-items: end;
+  padding-bottom: 7cqh;
+  font-size: clamp(0.5rem, calc((100cqi - 0.5rem) / var(--width)), 0.95rem);
+}
+.dug .sign {
+  inset: 8cqh 0 auto;
+  width: min(58cqh, 60cqi);
+  margin: auto;
+}
+.scouting .dug {
+  opacity: 0.45;
+}
+
+/* The bar */
+#bar {
+  grid-area: bar;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 4.6rem;
+  margin: 0 -1rem;
+  padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
+  border-top: 5px solid var(--crew);
+  background: var(--panel);
+}
+#said {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+#said small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+#said .clue {
+  font: 1.8rem/1.1 Bagel, sans-serif;
+}
+#clock {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+#clock.late {
+  color: var(--alert);
+}
+#hint {
+  display: flex;
+  gap: 0.6rem;
+}
+#hint input,
+#hint select {
+  min-width: 0;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--soft);
+  border-radius: 9px;
+  background: var(--page);
+  font-weight: 700;
+}
+#hint input {
+  width: 15rem;
+}
+#hint select {
+  width: 4.6rem;
+}
+#sound {
+  --key: var(--page);
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+#refused {
+  position: absolute;
+  right: 1rem;
+  bottom: calc(100% + 0.8rem);
+  padding: 0.5rem 1rem;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--page);
+  font-weight: 700;
+}
+#refused:empty {
+  display: none;
+}
+
+@keyframes dig {
+  from {
+    transform: scale(0.8);
+  }
+}
+
+@media (max-width: 860px) {
+  .wordhints {
+    grid-template: "fox badger" auto "middle middle" minmax(0, 1fr) "bar bar" auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.3rem 0.5rem 0;
+  }
+  .crew header {
+    grid-template-columns: 1.8rem minmax(0, 1fr) auto;
+    gap: 0.4rem;
+    padding: 0.3rem 0.5rem;
+  }
+  .crew header h2 {
+    font-size: 1rem;
+  }
+  .left {
+    font-size: 1.8rem;
+  }
+  body:not(.choosing) .crew header small,
+  body:not(.choosing) .crew h3,
+  body:not(.choosing) .turns li:not(:last-child) {
+    display: none;
+  }
+  .crew .people {
+    padding: 0.2rem 0.5rem;
+  }
+  body:not(.choosing) .crew ul {
+    display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  body:not(.choosing) .crew .who,
+  body:not(.choosing) .crew .people small {
+    display: none;
+  }
+  .wordhints .people li {
+    min-height: 1.8rem;
+    font-size: 0.9rem;
+  }
+  .mini {
+    width: 1.5rem;
+  }
+  .turns {
+    padding: 0 0.5rem 0.2rem;
+    font-size: 0.9rem;
+  }
+  .turns li {
+    padding: 0.15rem 0;
+  }
+  .choosing {
+    display: block;
+    height: auto;
+    overflow: auto;
+  }
+  .choosing .crew {
+    margin-bottom: 0.6rem;
+  }
+  #field {
+    gap: 0.3rem;
+    max-height: 34rem;
+  }
+  #field li,
+  .word {
+    border-radius: 7px;
+  }
+  #bar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0 -0.5rem;
+    padding: 0.5rem 0.6rem calc(0.5rem + env(safe-area-inset-bottom));
+  }
+  #said {
+    flex-basis: 30%;
+    font-size: 1rem;
+  }
+  #said .clue {
+    font-size: 1.4rem;
+  }
+  #hint {
+    order: 1;
+    width: 100%;
+  }
+  #hint input {
+    flex: 1;
+    width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wordhints * {
+    animation: none !important;
+  }
+}

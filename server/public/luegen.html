@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Lügen on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/cards.css" />
+    <link rel="stylesheet" href="/assets/luegen.css" />
+    <script src="/assets/luegen-game.js" type="module"></script>
+  </head>
+  <body class="luegen">
+    <button class="key" type="button" id="sound"></button>
+    <main id="table">
+      <ul id="players" aria-label="Players"></ul>
+      <div id="middle">
+        <div id="pile" aria-hidden="true"></div>
+        <p id="claim"></p>
+        <div id="shown" hidden></div>
+      </div>
+    </main>
+    <section id="mine" aria-label="Your cards">
+      <div id="clock" aria-hidden="true"><i></i></div>
+      <p id="task" aria-live="polite"></p>
+      <p id="news" role="status"></p>
+      <div id="ranks" role="group" aria-label="Say they are" hidden></div>
+      <div id="actions">
+        <button class="btn" type="button" id="lay"></button>
+        <button class="btn go" type="button" id="call">Liar!</button>
+      </div>
+      <ul id="hand" aria-label="Your cards"></ul>
+    </section>
+    <div id="overlay" aria-live="polite" hidden></div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

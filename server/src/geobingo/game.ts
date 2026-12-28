@@ -36,8 +36,11 @@ export default class Game {
   words: Word[];
   lng: Language = "en";
   restriction: Restriction = null;
-  onlyOfficialCoverage = false;
+  /** Codes of the countries where photos do not count. */
+  excluded: string[] = [];
   anonVoting = false;
+  /** Lets everyone in the room change the words, not just the host. */
+  guestWords = false;
 
   captures: Capture[] = [];
   captureIndex = 0;
@@ -124,8 +127,9 @@ export default class Game {
     return {
       words: this.words.map((word) => ({ id: word.id, text: this.#text(word) })),
       minutes: this.time,
-      onlyOfficialCoverage: this.onlyOfficialCoverage,
+      excluded: this.excluded,
       anonVoting: this.anonVoting,
+      guestWords: this.guestWords,
       restriction: this.restriction,
       points: Object.fromEntries(Object.values(this.#score(this.#scoredBefore)).map((s) => [s.id, s.points])),
     };
@@ -205,8 +209,8 @@ export default class Game {
     clearTimeout(this.#roundTimer);
     this.captureIndex = 0;
     this.captures.sort((a, b) => a.word - b.word);
-    if (this.captures.length) this.phase = "gameover";
-    else this.#finish();
+    // Without photos there is nothing to vote on, but everyone still gets to see the result.
+    this.phase = this.captures.length ? "gameover" : "score";
     this.update();
   }
 
@@ -241,7 +245,7 @@ export default class Game {
   }
 
   backToVoting(): void {
-    if (this.phase !== "score") return;
+    if (this.phase !== "score" || !this.captures.length) return;
     this.#scoredNow = [];
     this.phase = "gameover";
     this.update();
@@ -314,7 +318,7 @@ export default class Game {
           gamePhase: "ingame" as const,
           time: this.time,
           gameEndTime: this.#endsAt,
-          onlyOfficialCoverage: this.onlyOfficialCoverage,
+          excluded: this.excluded,
           restriction: this.restriction,
           // No locations here, or players could read where others found something.
           captures: this.captures.map((c) => ({ word: c.word, player: this.#person(c.player) })),

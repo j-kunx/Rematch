@@ -22,7 +22,7 @@
   let blurDialog;
   let oldIndex = 0;
 
-  /** Guests can leave the host's photo and look through the others on their own. */
+  /** Guests see the host's photo, unless they switch that off to look through the photos on their own. */
   const unsync = writable({ enabled: false, index: 0 });
 
   const unsub = api.subscribe((s) => {
@@ -37,6 +37,8 @@
   const phase = () => api.game.currentPhase;
 
   $: isHost = $api.isHost;
+  // A guest who becomes host leads from here on.
+  $: if (isHost && $unsync.enabled) $unsync.enabled = false;
   $: captures = $api.game.currentPhase.captures;
   $: captureIndex = $unsync.enabled ? $unsync.index : $api.game.currentPhase.captureIndex;
   $: capture = captures[captureIndex];
@@ -59,12 +61,10 @@
   let decide = Boolean(localStorage.getItem("keepAndRemove"));
   $: decide ? localStorage.setItem("keepAndRemove", "1") : localStorage.removeItem("keepAndRemove");
 
-  const lookAlone = () => {
-    if (!$unsync.enabled) $unsync = { enabled: true, index: phase().captureIndex };
-  };
-  const followHost = () => {
-    $unsync.enabled = false;
-    map = false;
+  const setSync = (on) => {
+    const { captureIndex: hostIndex } = phase();
+    if ($unsync.enabled && $unsync.index !== hostIndex) map = false;
+    $unsync = { enabled: !on, index: hostIndex };
   };
 
   const goBack = () => {
@@ -72,7 +72,6 @@
       phase().setCaptureIndex(captureIndex - 1);
       currentTimer.reset();
     } else {
-      lookAlone();
       $unsync.index--;
     }
     map = false;
@@ -85,7 +84,6 @@
       currentTimer.reset();
     } else {
       if (decide) phase().vote(removed ? "remove" : "keep", captureIndex);
-      lookAlone();
       $unsync.index++;
     }
     map = false;
@@ -93,7 +91,6 @@
   const acceptVote = () => {
     phase().removeCapture(!keepVoted, captureIndex);
     if (last) phase().goToScore();
-    else if ($unsync.enabled) $unsync.index++;
     else phase().setCaptureIndex(captureIndex + 1);
     map = false;
   };
@@ -176,18 +173,22 @@
     </div>
 
     <div class="go-on">
-      <button class="btn" title="Previous photo" aria-label="Previous photo" disabled={captureIndex === 0} use:shortcut={{ code: "KeyA" }} on:click={goBack}>
-        <ArrowLeftIcon /><kbd>A</kbd>
-      </button>
-      {#if decide}
-        <button class="btn" disabled={!isHost && last} use:shortcut={{ code: "KeyR" }} on:click={() => goNext(true)}>
-          <XIcon />Remove, {last && isHost ? "scores" : "next"} <kbd>R</kbd>
+      {#if isHost || $unsync.enabled}
+        <button class="btn" title="Previous photo" aria-label="Previous photo" disabled={captureIndex === 0} use:shortcut={{ code: "KeyA" }} on:click={goBack}>
+          <ArrowLeftIcon /><kbd>A</kbd>
         </button>
+        {#if decide}
+          <button class="btn" disabled={!isHost && last} use:shortcut={{ code: "KeyR" }} on:click={() => goNext(true)}>
+            <XIcon />Remove, {last && isHost ? "scores" : "next"} <kbd>R</kbd>
+          </button>
+        {/if}
+        <button class="btn" disabled={!isHost && last} use:shortcut={{ code: "KeyD" }} on:click={() => goNext(false)}>
+          {#if decide}<HeartIcon />Keep, {last && isHost ? "scores" : "next"}{:else}{last && isHost ? "Final scores" : "Next"}<ArrowRightIcon />{/if}
+          <kbd>D</kbd>
+        </button>
+      {:else}
+        <p class="following">The host picks the photo</p>
       {/if}
-      <button class="btn" disabled={!isHost && last} use:shortcut={{ code: "KeyD" }} on:click={() => goNext(false)}>
-        {#if decide}<HeartIcon />Keep, {last && isHost ? "scores" : "next"}{:else}{last && isHost ? "Final scores" : "Next"}<ArrowRightIcon />{/if}
-        <kbd>D</kbd>
-      </button>
       {#if isHost}
         <button
           class="btn go"
@@ -202,8 +203,6 @@
         >
           Accept vote{votes ? `: ${keepVoted ? "keep" : "remove"}` : ""} <kbd>Space</kbd>
         </button>
-      {:else if $unsync.enabled}
-        <button class="btn go" on:click={followHost}>Back to the host's photo</button>
       {/if}
     </div>
   </div>
@@ -215,13 +214,19 @@
         Extra point <kbd>F</kbd>
       </label>
       <div class="wide"><Timer callback={acceptVote} /></div>
-    {:else if capture.extrapoint}
-      <span class="bonus">This photo gives an extra point</span>
+    {:else}
+      <label title="Always shows the photo the host is on. Switch it off to look through the photos on your own.">
+        <input class="toggle" type="checkbox" role="switch" checked={!$unsync.enabled} on:change={(event) => setSync(event.currentTarget.checked)} />
+        Sync with host
+      </label>
+      {#if capture.extrapoint}<span class="bonus">This photo gives an extra point</span>{/if}
     {/if}
-    <label class="wide" title={isHost ? "Keep or remove photos yourself, whatever the others voted" : "Vote and go to the next photo with one key"}>
-      <input class="toggle" type="checkbox" role="switch" bind:checked={decide} />
-      {isHost ? "Decide without the vote" : "Vote and go on at once"}
-    </label>
+    {#if isHost || $unsync.enabled}
+      <label class="wide" title={isHost ? "Keep or remove photos yourself, whatever the others voted" : "Vote and go to the next photo with one key"}>
+        <input class="toggle" type="checkbox" role="switch" bind:checked={decide} />
+        {isHost ? "Decide without the vote" : "Vote and go on at once"}
+      </label>
+    {/if}
   </div>
 </div>
 
@@ -397,6 +402,9 @@
     align-items: center;
     gap: 0.6rem;
     cursor: pointer;
+  }
+  .following {
+    color: var(--soft);
   }
   .bonus {
     color: var(--green-text);

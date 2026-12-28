@@ -1,6 +1,6 @@
 # Credits and changes
 
-## GeoBingo
+## Geo Bingo
 
 `games/geobingo` and `server/src/geobingo` are based on [GeoBingo.io](https://github.com/s0er3n/GeoBingo.io) by Sören Michaels and contributors, licensed under AGPL-3.0. They were taken from a private modified copy by j-kunx.
 
@@ -15,10 +15,47 @@ Changed in December 2026:
 
 Written for this project. It follows the rules of [skribbl.io](https://skribbl.io/), but shares no code, words or pictures with it.
 
+## Beat Guessr
+
+Written for this project. It contains no music, only a list of artists and titles. During a game the server fetches 30-second previews and covers from [Deezer](https://www.deezer.com/) or [Apple](https://music.apple.com/). They belong to their owners.
+
+## Lügen
+
+Written for this project, with its own cards and code. The rules are those of the traditional card game, also known as Cheat.
+
+## Poker
+
+Written for this project, with its own table, chips and code, and the cards of Lügen. The rules are those of no-limit Texas hold'em.
+
+## Word Hints
+
+Written for this project. Its rules are those of the word hint games played with a grid of 25 words, such as Codenames. The words, pictures and code are its own.
+
+## Short Fuse
+
+Written for this project. The word lists in `server/src/fuse/words` are put together by `scripts/fuse-words.mjs` from:
+
+- [all-the-german-words](https://github.com/creativecouple/all-the-german-words) (MIT), from Wiktionary and the Letterpress word list
+- [igerman98](https://www.j3e.de/ispell/igerman98/) by Björn Jacke (GPL-2.0 or GPL-3.0), through `dictionary-de`
+- `@langle/de` (CC BY-SA 4.0), from the contributors to [Wiktionary](https://en.wiktionary.org/)
+- [word-list](https://github.com/sindresorhus/word-list) (MIT)
+- The English Hunspell dictionaries from [SCOWL](http://wordlist.aspell.net/) (MIT and BSD), through `dictionary-en` and `dictionary-en-gb`
+- Common words from `subtlex-word-frequencies` (ISC) and `@zxcvbn-ts/language-de` (MIT)
+
+## Geo Duel
+
+Written for this project. It follows the rules of the team duels in [GeoGuessr](https://www.geoguessr.com/), but shares no code, pictures or sounds with it. [world-atlas](https://github.com/topojson/world-atlas) and [country-coder](https://github.com/rapideditor/country-coder) decide where rounds can take place.
+
+## Mini Golf
+
+Written for this project, with its own holes, drawings and rules. It is drawn with [three.js](https://threejs.org/) (MIT).
+
 ## Fonts
 
 Bagel Fat One and Schibsted Grotesk are under the SIL Open Font License 1.1 and are installed through their `@fontsource` packages.
 
 ## Map data
+
+The map for excluded countries comes from [world-atlas](https://github.com/topojson/world-atlas) (Natural Earth, public domain). [country-coder](https://github.com/rapideditor/country-coder) (ISC) finds the country of a photo.
 
 Small maps use tiles and data from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.

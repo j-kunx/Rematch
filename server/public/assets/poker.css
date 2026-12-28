@@ -1,0 +1,589 @@
+/* The poker table. Colours, buttons and dialogs come from style.css, the cards from cards.css. */
+.poker {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+#sound {
+  --key: var(--panel);
+  position: fixed;
+  z-index: 3;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+#info {
+  position: fixed;
+  z-index: 2;
+  top: 0.7rem;
+  left: 0.9rem;
+  display: grid;
+  line-height: 1.3;
+}
+#info span {
+  color: var(--soft);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The table. The script sets its font size, so that everything on it keeps its proportions. */
+#table {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+#felt {
+  position: absolute;
+  inset: 3.4em 4.4em 4.6em;
+  border: 1.35em solid #4a2a20;
+  border-radius: 99em;
+  background: radial-gradient(ellipse at 50% 38%, #23929a, #156870 62%, #0e4a52);
+  box-shadow: inset 0 0.5em 1.6em #0009, inset 0 0 0 0.16em #082f35, 0 0.5em 0 #2c1711, 0 1.1em 1.8em #0008;
+}
+/* Light on the padded edge, and the line printed on the felt */
+#felt::before {
+  content: "";
+  position: absolute;
+  inset: -1.2em;
+  border: 0.22em solid #8a5644;
+  border-radius: inherit;
+  opacity: 0.55;
+}
+#felt::after {
+  content: "";
+  position: absolute;
+  inset: 2.6em;
+  border: 0.13em solid #ffffff2b;
+  border-radius: inherit;
+}
+.tall #felt {
+  inset: 3.2em 2.6em 4.6em;
+}
+
+/* Cards */
+.playing {
+  display: block;
+  width: var(--card);
+  perspective: 40em;
+  transition: transform 260ms, filter 260ms;
+}
+.turning {
+  position: relative;
+  display: block;
+  transform-style: preserve-3d;
+  transition: transform 380ms cubic-bezier(0.4, 0, 0.3, 1);
+}
+.turning.down {
+  transform: rotateY(180deg);
+}
+.turning .card {
+  backface-visibility: hidden;
+}
+.turning .back {
+  transform: rotateY(180deg);
+}
+.turning .front {
+  position: absolute;
+  inset: 0;
+}
+.back svg {
+  height: 100%;
+}
+.best {
+  transform: translateY(-0.5em);
+}
+.best .front {
+  box-shadow: 0 0 0 0.2em #ffd04d, 0 0.3em 0.7em #0007;
+}
+.dim {
+  filter: brightness(0.55);
+}
+
+/* The middle */
+#board,
+#pot,
+#news {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+#board {
+  --card: 4.7em;
+  display: flex;
+  gap: 0.5em;
+}
+.tall #board {
+  --card: 5em;
+  gap: 0.35em;
+}
+.slot {
+  width: var(--card);
+  aspect-ratio: 7 / 10;
+  border-radius: calc(var(--card) * 0.11);
+  box-shadow: inset 0 0 0 0.11em #ffffff24;
+}
+#pot {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6em;
+}
+#pot b,
+.bet b {
+  padding: 0.05em 0.55em;
+  border-radius: 9px;
+  background: #06292ec7;
+  font-size: 1.25em;
+  font-variant-numeric: tabular-nums;
+}
+#pot.empty {
+  visibility: hidden;
+}
+#news {
+  z-index: 3;
+  width: max-content;
+  max-width: 27em;
+  margin-top: 1.2em;
+  padding: 0.25em 0.9em;
+  border-radius: 9px;
+  background: #06292ee6;
+  font-size: 1.15em;
+  font-weight: 750;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#news:empty {
+  display: none;
+}
+.bet {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.35em;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.bet b {
+  font-size: 1.1em;
+}
+.bet svg {
+  max-width: none;
+}
+.sliding {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.muck {
+  --card: 2.4em;
+  display: flex;
+  animation: vanish 450ms ease-in forwards;
+}
+#button {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 0.14em #26272b38, 0 0.16em 0 #a9a394, 0 0.3em 0.5em #0007;
+  color: #26272b;
+  font: 1em/1 Bagel, sans-serif;
+  transform: translate(-50%, -50%);
+  transition: left 500ms, top 500ms;
+}
+
+/* Players. Left and top come from the script. */
+#seats li {
+  position: absolute;
+  z-index: 1;
+  width: 9em;
+  height: 7.6em;
+  transform: translate(-50%, -50%);
+}
+#seats .face {
+  position: absolute;
+  bottom: 2.75em;
+  left: 50%;
+  width: 5em;
+  margin: 0;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  transition: transform 200ms, opacity 200ms, left 200ms;
+}
+#seats li:not(.folded, .out, .you):has(.playing) .face {
+  left: 30%;
+}
+.hole {
+  --card: 2.7em;
+  position: absolute;
+  z-index: 1;
+  right: 0.35em;
+  bottom: 2.3em;
+  display: flex;
+}
+.hole .playing:first-child {
+  rotate: -5deg;
+}
+.hole .playing + .playing {
+  margin-left: -1.15em;
+  rotate: 6deg;
+}
+.plate {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  display: grid;
+  height: 3em;
+  align-content: center;
+  padding: 0 0.5em 0.1em;
+  border-radius: 0.65em;
+  background: var(--page);
+  box-shadow: 0 0 0 0.12em #0006, 0 0.25em 0.6em #0006;
+  line-height: 1.2;
+  text-align: center;
+  overflow: hidden;
+  transition: box-shadow 160ms;
+}
+.plate .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plate .count {
+  color: #ffd04d;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.time {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.28em;
+}
+.time i {
+  display: block;
+  height: 100%;
+  background: #ffd04d;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+#seats .holder .plate {
+  box-shadow: 0 0 0 0.2em #ffd04d, 0 0.25em 0.8em #0008;
+}
+#seats .winner .plate {
+  box-shadow: 0 0 0 0.2em #8fdc6a, 0 0.25em 0.8em #0008;
+}
+#seats .winner .face {
+  animation: cheer 420ms ease-in-out 3;
+}
+.did {
+  position: absolute;
+  z-index: 3;
+  bottom: 2.85em;
+  left: 50%;
+  padding: 0 0.55em;
+  border-radius: 0.6em;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 0.98em;
+  font-weight: 750;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.did.gone {
+  background: #55575f;
+  color: var(--ink);
+}
+.did.allin {
+  background: var(--red);
+  color: #fff;
+}
+.did.won {
+  background: #8fdc6a;
+  font-size: 1.15em;
+}
+#seats .folded .face,
+#seats .folded .hole {
+  opacity: 0.45;
+}
+#seats .out {
+  opacity: 0.4;
+}
+#seats .away .name {
+  color: var(--soft);
+}
+/* Cards that are turned over get larger */
+#seats .shown:not(.you) .hole {
+  --card: 3.7em;
+  right: -0.5em;
+}
+#seats .shown:not(.you) .did {
+  bottom: auto;
+  top: 100%;
+  margin-top: -0.35em;
+}
+.tall.crowded #seats li:not(.you) {
+  font-size: 0.87em;
+}
+/* You */
+#seats .you {
+  width: 14em;
+  height: 11em;
+}
+#seats .you .face {
+  left: 1.6em;
+  bottom: 1.9em;
+}
+#seats .you .hole {
+  --card: 5.7em;
+  right: 1.6em;
+  bottom: 1.9em;
+}
+#seats .you .hole .playing + .playing {
+  margin-left: -1.6em;
+}
+#seats .you .plate {
+  inset-inline: 1.6em;
+}
+#seats .you .did {
+  bottom: 3em;
+}
+
+/* What you can do */
+#controls {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: 0.6rem;
+  min-height: 10.2rem;
+  padding: 0.8rem 1rem calc(0.9rem + env(safe-area-inset-bottom));
+  background: var(--panel);
+  text-align: center;
+}
+#clock {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.3rem;
+}
+#clock i {
+  display: block;
+  height: 100%;
+  background: #ffd04d;
+  transform-origin: 0 50%;
+}
+#task {
+  min-height: 1.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+#actions,
+#ahead {
+  display: flex;
+  justify-content: center;
+  gap: 0.7rem;
+  width: 100%;
+}
+#controls .btn {
+  min-width: 8.5rem;
+  min-height: 2.85rem;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+#raise {
+  min-width: 11rem !important;
+}
+#ahead .btn {
+  --edge: #1b1c1f;
+  background: var(--page);
+  color: var(--ink);
+}
+#ahead .btn[aria-pressed="true"] {
+  --edge: #9c7a1c;
+  background: #ffd04d;
+  color: var(--page);
+}
+#sizes {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: min(100%, 33rem);
+}
+.size {
+  flex: none;
+  min-height: 2.2rem;
+  padding: 0 0.75rem;
+  border-radius: 8px;
+  background: var(--page);
+  font-weight: 650;
+}
+.size[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--page);
+}
+#amount {
+  flex: 1;
+  min-width: 0;
+  height: 2.2rem;
+  margin: 0 0 0 0.5rem;
+  accent-color: var(--red);
+}
+
+#overlay {
+  position: fixed;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: #03161af2;
+  text-align: center;
+  overflow: auto;
+}
+#overlay h1 {
+  font: 2.8rem/1.1 Bagel, sans-serif;
+  letter-spacing: normal;
+}
+#overlay p {
+  max-width: 28rem;
+  color: var(--soft);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#overlay p:empty {
+  display: none;
+}
+.portrait {
+  width: 9rem;
+}
+.ranking {
+  width: min(100%, 22rem);
+  margin-top: 0.6rem;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.ranking li {
+  display: grid;
+  grid-template-columns: 1.6rem 2.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.ranking li + li {
+  border-top: 1px solid #ffffff1f;
+}
+.ranking .face {
+  width: 2.2rem;
+  margin: 0;
+}
+.ranking b {
+  overflow-wrap: anywhere;
+}
+
+@keyframes vanish {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes cheer {
+  50% {
+    transform: translateX(-50%) translateY(-0.7em);
+  }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .poker {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  #info {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    height: 2.2rem;
+    padding: 0 3.5rem 0 1rem;
+  }
+  #info span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #sound {
+    top: 0;
+    right: 0.7rem;
+    height: 2.2rem;
+  }
+  #controls {
+    min-height: 9.6rem;
+    gap: 0.45rem;
+    padding-block: 0.65rem calc(0.7rem + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 700px) {
+  #controls {
+    padding-inline: 0.7rem;
+  }
+  #controls .btn,
+  #raise {
+    flex: 1 1 0;
+    min-width: 0 !important;
+    padding-inline: 0.4rem;
+    font-size: 1.02rem;
+  }
+  #raise {
+    flex-grow: 1.7;
+    padding-inline: 0.2rem;
+  }
+  #actions,
+  #ahead {
+    gap: 0.5rem;
+  }
+  #controls > .btn {
+    width: 100%;
+  }
+  .size {
+    padding-inline: 0.55rem;
+    font-size: 0.95rem;
+  }
+}
+/* Phones on their side */
+@media (max-height: 480px) {
+  #info {
+    top: auto;
+    bottom: 0.5rem;
+    font-size: 0.8rem;
+  }
+  #info span {
+    font-size: 0.75rem;
+  }
+  #controls {
+    min-height: 0;
+    gap: 0.3rem;
+    padding-block: 0.4rem;
+  }
+  #controls .btn {
+    min-height: 2.2rem;
+    padding-block: 0.2rem;
+  }
+  #task {
+    font-size: 0.95rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .poker * {
+    animation: none !important;
+  }
+}

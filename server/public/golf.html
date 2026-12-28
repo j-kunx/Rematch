@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Mini Golf on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/golf.css" />
+    <link rel="modulepreload" href="/assets/three.module.js" />
+    <link rel="modulepreload" href="/assets/three.core.js" />
+    <script src="/assets/golf-game.js" type="module"></script>
+  </head>
+  <body class="golf">
+    <canvas id="view" aria-label="The hole. Move to aim, hold and push forward, then let go to hit the ball."></canvas>
+    <div id="tags" aria-hidden="true"></div>
+    <section id="info">
+      <h1 id="name"></h1>
+      <p id="where"></p>
+      <p id="strokes"></p>
+    </section>
+    <p id="clock" role="timer"></p>
+    <ul id="board" aria-label="Scores"></ul>
+    <p id="callout" role="status"></p>
+    <div id="meter" aria-hidden="true" hidden><span id="face"></span><b id="me"></b><output></output><div class="strength"><i></i></div></div>
+    <footer id="tools">
+      <p id="hint" aria-live="polite"></p>
+      <div class="buttons">
+        <button type="button" id="chip" aria-pressed="false" aria-keyshortcuts="C"><kbd>C</kbd>Chip <span id="chips"></span></button>
+        <button type="button" id="overview" aria-pressed="false" aria-keyshortcuts="V"><kbd>V</kbd>Whole hole</button>
+        <button class="key" type="button" id="sound"></button>
+      </div>
+      <p id="keys"></p>
+    </footer>
+    <div id="overlay" hidden></div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

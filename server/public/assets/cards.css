@@ -1,0 +1,34 @@
+/* Playing cards, drawn by cards.js. Each game sets the width in --card. */
+.card {
+  position: relative;
+  display: block;
+  width: var(--card);
+  aspect-ratio: 7 / 10;
+  border-radius: calc(var(--card) * 0.11);
+  background: #fffaf0;
+  box-shadow: 0 0 0 1px #0004, 0 2px 4px #0005;
+  color: #24252b;
+}
+.card.red {
+  color: #cf2f1c;
+}
+.card b {
+  position: absolute;
+  top: 0.15em;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  width: 1.45em;
+  font: calc(var(--card) * 0.31) / 1 Bagel, sans-serif;
+  letter-spacing: -0.04em;
+}
+.card b svg {
+  width: 0.62em;
+  margin-top: 0.1em;
+}
+.card .large {
+  position: absolute;
+  right: 9%;
+  bottom: 8%;
+  width: 52%;
+}
