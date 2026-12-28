@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Room on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script src="/assets/room.js" type="module"></script>
+  </head>
+  <body>
+    <div class="page room" id="lobby">
+      <header>
+        <span class="logo">Rematch</span>
+        <button class="link leave" type="button">Leave room</button>
+      </header>
+      <div class="cols" id="cols" hidden>
+        <main>
+          <div class="cover" id="cover"></div>
+          <div class="story">
+            <div class="text">
+              <h1 id="title"></h1>
+              <p id="about"></p>
+            </div>
+            <div class="action">
+              <button class="btn go" type="button" id="start">Start game</button>
+              <p class="wait" id="wait"></p>
+            </div>
+            <div class="words">
+              <label id="language-field">Words in
+                <select id="language">
+                  <option value="en">English</option>
+                  <option value="de">Deutsch</option>
+                </select>
+              </label>
+              <span id="language-text"></span>
+            </div>
+          </div>
+          <div class="shelf" id="shelf" role="group" aria-label="Game"></div>
+        </main>
+        <aside class="ticket">
+          <div class="stub">
+            <p>Room code</p>
+            <div class="code" id="code"></div>
+            <button class="btn" type="button" id="copy">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m8 12 4-4M9 5l1.5-1.5a4 4 0 0 1 6 6L15 11M11 15l-1.5 1.5a4 4 0 0 1-6-6L5 9" /></svg>
+              <span id="copy-text" aria-live="polite">Copy <span class="extra">invite </span>link</span>
+            </button>
+            <label class="manual" id="manual" hidden>Copy this link <input id="manual-link" readonly /></label>
+          </div>
+          <div class="seats">
+            <h2 id="count" aria-live="polite"></h2>
+            <ul class="people" id="people">
+              <li class="free" id="free"><span class="face"></span>Free</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <section class="game" id="game" aria-label="Game" hidden>
+      <div class="bar">
+        <span class="logo">Rematch</span>
+        <span><span class="extra">Room </span><b id="bar-code"></b></span>
+        <button class="link" type="button" id="stop">Back to lobby</button>
+        <button class="link leave" type="button" id="bar-leave">Leave room</button>
+      </div>
+    </section>
+
+    <dialog id="member" aria-labelledby="member-name">
+      <form method="dialog">
+        <h2 id="member-name"></h2>
+        <button class="btn" value="host">Make host</button>
+        <button class="btn go" value="kick">Remove from room</button>
+        <button class="link" value="">Cancel</button>
+      </form>
+    </dialog>
+    <dialog id="end" aria-labelledby="end-title">
+      <form method="dialog">
+        <h2 id="end-title">End the game for everyone?</h2>
+        <button class="btn go" value="stop">Back to lobby</button>
+        <button class="btn" value="" autofocus>Keep playing</button>
+      </form>
+    </dialog>
+
+    <div class="notices">
+      <p id="connection" role="status"></p>
+      <p id="error" role="alert"></p>
+    </div>
+  </body>
+</html>

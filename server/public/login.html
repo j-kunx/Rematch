@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in to Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script src="/assets/login.js" type="module"></script>
+  </head>
+  <body>
+    <main class="login">
+      <h1 class="logo">Rematch</h1>
+      <form class="ticket" id="login">
+        <div class="stub">
+          <label for="name">Nickname</label>
+          <input class="big name" id="name" name="name" autocomplete="nickname" minlength="2" maxlength="24" required spellcheck="false" />
+        </div>
+        <div class="seats">
+          <p id="invited" hidden>You're invited, so you don't need the password.</p>
+          <div class="field" id="password-field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required />
+          </div>
+          <p class="error" id="error" role="alert"></p>
+          <button class="btn go" type="submit">Enter</button>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

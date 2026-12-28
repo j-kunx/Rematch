@@ -1,0 +1,22 @@
+# Render Blueprint: one free web service that runs the hub and both games.
+services:
+  - type: web
+    name: rematch
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run setup && npm run build
+    startCommand: node server/src/main.ts
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SESSION_SECRET
+        generateValue: true
+      # Render asks for these once. They never go into the repository.
+      - key: SITE_PASSWORD
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: BIGDATACLOUD_API_KEY
+        sync: false

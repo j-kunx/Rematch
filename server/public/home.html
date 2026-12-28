@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script src="/assets/home.js" type="module"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header><span class="logo">Rematch</span></header>
+      <p class="message" id="message" role="status"></p>
+      <div class="cols">
+        <main>
+          <h1>Start a room</h1>
+          <p class="intro">Create a room, send your friends the code or the link, then pick a game.</p>
+          <button class="btn go" type="button" id="create">Create a room</button>
+          <p class="error" id="create-error" role="alert"></p>
+          <h2>Games</h2>
+          <ul class="games" id="games"></ul>
+        </main>
+        <aside class="ticket">
+          <form class="stub" id="join" novalidate>
+            <label for="code">Got a code?</label>
+            <input class="big" id="code" name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD" aria-describedby="join-error" />
+            <button class="btn" type="submit">Join room</button>
+            <p class="error" id="join-error" role="alert"></p>
+          </form>
+          <form class="seats" id="rename">
+            <div class="field">
+              <label for="name">Nickname</label>
+              <div class="row">
+                <input id="name" name="name" autocomplete="nickname" minlength="2" maxlength="24" required spellcheck="false" />
+                <button class="btn" type="submit" id="save" hidden>Save</button>
+              </div>
+            </div>
+            <p class="quiet" id="saved" role="status"></p>
+            <p class="error" id="name-error" role="alert"></p>
+          </form>
+        </aside>
+      </div>
+      <footer>
+        <button class="link" type="button" id="logout">Sign out</button>
+        <a class="link" id="source" href="https://github.com/j-kunx/Rematch" rel="noreferrer">Source code</a>
+      </footer>
+    </div>
+  </body>
+</html>

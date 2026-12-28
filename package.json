@@ -1,0 +1,22 @@
+{
+  "name": "rematch",
+  "version": "1.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "server",
+    "games/geobingo"
+  ],
+  "scripts": {
+    "setup": "node scripts/fetch-scribble.ts",
+    "build": "npm run build -w games/geobingo",
+    "dev": "node --env-file-if-exists=.env --watch server/src/main.ts",
+    "start": "node --env-file-if-exists=.env server/src/main.ts",
+    "check": "npm run check -w server",
+    "test": "npm run test -w server"
+  }
+}

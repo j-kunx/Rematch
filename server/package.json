@@ -1,0 +1,25 @@
+{
+  "name": "@rematch/server",
+  "version": "1.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p .",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@fontsource-variable/schibsted-grotesk": "^6.0.1",
+    "@fontsource/bagel-fat-one": "^6.0.0",
+    "@fontsource/caveat-brush": "^6.0.0",
+    "express": "^5.2.0",
+    "socket.io": "^4.8.3",
+    "zod": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.0.0",
+    "socket.io-client": "^4.8.3",
+    "typescript": "^6.0.0"
+  }
+}
