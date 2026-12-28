@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import { holesOf } from "../src/golf/courses.ts";
 import Game, { TIMING } from "../src/golf/game.ts";
-import { STEP, tricksOf, World, type Hole } from "../src/golf/physics.ts";
+import { inside, newBall, STEP, tricksOf, World, type Hole } from "../src/golf/physics.ts";
 import { changeGolf, defaultGolf, fillTeams, shuffleTeams, type GolfSettings, type Teams } from "../src/golf/settings.ts";
 import { ace, type Shot } from "../src/golf/solve.ts";
 import type { Person } from "../src/rooms.ts";
@@ -16,13 +16,13 @@ const LANE: Hole = {
 const AHEAD = -Math.PI / 2;
 
 /** A game under a fake clock on straight lanes. */
-function setup(t: TestContext, names: string[], change: Partial<GolfSettings> = {}, teams: Teams = new Map(), holes = 2) {
+function setup(t: TestContext, names: string[], change: Partial<GolfSettings> = {}, teams: Teams = new Map(), holes = 2, hole = LANE) {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
   const sent: { id: string; event: string; data: any }[] = [];
   const wins: string[] = [];
   let over = 0;
   const game = new Game(names.map(person), teams, { ...defaultGolf(), ...change }, {
-    timing: TIMING, holes: Array.from({ length: holes }, () => ({ course: "allotment", hole: LANE })),
+    timing: TIMING, holes: Array.from({ length: holes }, () => ({ course: "allotment", hole })),
     won: (id) => wins.push(id), ended: () => over++, send: (id, event, data) => sent.push({ id, event, data: structuredClone(data) }),
   });
   for (const name of names) game.setOnline(name.toLowerCase(), true);
@@ -34,22 +34,62 @@ function setup(t: TestContext, names: string[], change: Partial<GolfSettings> = 
   const side = (id: string) => game.state("").sides.find((s) => s.id === id)!;
   return { game, sent, wins, pass, ball, side, over: () => over };
 }
-const SINK = 0.47;
+const SINK = 0.26;
 
-test("every hole can be done in one, and most with a trick", () => {
+test("known holes in one still go in, and most holes have one", () => {
   const shots = JSON.parse(readFileSync(new URL("golf-aces.json", import.meta.url), "utf8")) as Record<string, Shot[]>;
   const holes = holesOf("all");
   assert.equal(holes.length, 27);
   const tricks = new Set<string>();
   for (const { hole } of holes) {
-    assert.ok(shots[hole.name]?.length, `${hole.name} has a known hole in one`);
+    assert.ok(shots[hole.name], `${hole.name} was checked with scripts/golf-aces.mts`);
     for (const shot of shots[hole.name]!) {
       const ball = ace(hole, shot);
       assert.ok(ball, `${hole.name}: ${JSON.stringify(shot)}`);
       for (const trick of tricksOf(ball.feats, 1)) tricks.add(trick);
     }
   }
-  for (const trick of ["Dunk", "Chip-in", "Spring shot", "Underground", "Big air", "Bank shot", "Pinball"]) assert.ok(tricks.has(trick), trick);
+  assert.ok(holes.filter(({ hole }) => shots[hole.name]!.length).length >= 20);
+  for (const trick of ["Dunk", "Spring shot", "Underground", "Big air", "Bank shot", "Pinball"]) assert.ok(tricks.has(trick), trick);
+});
+
+test("a full shot on level grass rolls for 7.4 seconds", () => {
+  const world = new World({ ...LANE, cup: [90, 90], floors: [{ ...LANE.floors[0]!, pts: [[-99, -400], [99, -400], [99, 99], [-99, 99]] }] });
+  const ball = world.tee();
+  world.shoot(ball, AHEAD, 1);
+  let t = 0;
+  while (!ball.resting) world.step(ball, (t += STEP));
+  assert.ok(Math.abs(t - 7.4) < 0.15, String(t));
+});
+
+test("every block on every hole stops a ball", () => {
+  let hits = 0;
+  for (const { hole } of holesOf("all")) {
+    const world = new World({ ...hole, zones: [], movers: [], bumpers: [], tunnels: [], cup: [999, 999] });
+    for (const block of hole.floors.filter((floor) => floor.block)) {
+      const middle = [0, 1].map((i) => block.pts.reduce((sum, p) => sum + p[i]!, 0) / block.pts.length);
+      block.pts.forEach((a, i) => {
+        const b = block.pts[(i + 1) % block.pts.length]!;
+        const at = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        let out = [(b[1] - a[1]) / length, -(b[0] - a[0]) / length];
+        if ((at[0]! - middle[0]!) * out[0]! + (at[1]! - middle[1]!) * out[1]! < 0) out = out.map((n) => -n);
+        const [x, z] = [at[0]! + out[0]! * 1.2, at[1]! + out[1]! * 1.2];
+        const ground = world.ground(x, z, block.y - 0.3);
+        if (!ground || ground.floor.block) return; // This side stands against a rail.
+        for (const power of [0.15, 1]) {
+          const ball = newBall(x, ground.h, z);
+          world.shoot(ball, Math.atan2(-out[1]!, -out[0]!), power);
+          for (let t = 0; t < 0.4; t += STEP) {
+            world.step(ball, t);
+            assert.ok(!inside(block.pts, ball.x, ball.z), `${hole.name}: a ball is inside a block`);
+          }
+          hits += 1;
+        }
+      });
+    }
+  }
+  assert.ok(hits > 40, String(hits));
 });
 
 test("balls never leave a closed lane, however hard they are hit", () => {
@@ -64,16 +104,15 @@ test("balls never leave a closed lane, however hard they are hit", () => {
   }
 });
 
-test("a chip flies over the rail and comes back to where it was", (t) => {
-  const { game, sent, pass, ball } = setup(t, ["Ann"]);
+test("a ball that falls off comes back to where it was", (t) => {
+  const open: Hole = { ...LANE, floors: [{ ...LANE.floors[0]!, open: [1] }] };
+  const { game, sent, pass, ball } = setup(t, ["Ann"], {}, new Map(), 2, open);
   pass(3500);
-  game.shoot("ann", 0, 0.8, true);
+  game.shoot("ann", 0, 0.8);
   pass(4000);
   assert.ok(sent.some((m) => m.event === "fx" && m.data.type === "out"));
-  assert.deepEqual([ball("ann").strokes, ball("ann").chips], [1, 0]);
+  assert.equal(ball("ann").strokes, 1);
   assert.deepEqual(sent.filter((m) => m.event === "move").at(-1)!.data.balls[0].slice(1, 4), [0, 0, 0]);
-  game.shoot("ann", 0, 0.8, true);
-  assert.equal(ball("ann").strokes, 1, "only one chip per hole");
 });
 
 test("everyone alone: the fewest strokes win, and the room gets its turn back", (t) => {
@@ -81,7 +120,7 @@ test("everyone alone: the fewest strokes win, and the room gets its turn back", 
   for (let hole = 0; hole < 2; hole++) {
     pass(3500);
     assert.equal(game.phase, "play");
-    game.shoot("bob", Math.PI / 2, 0.1);
+    game.shoot("bob", Math.PI / 2, 0.03);
     pass(3000);
     for (const id of ["ann", "bob"]) game.shoot(id, AHEAD, SINK);
     pass(6000);
@@ -121,7 +160,7 @@ test("who runs out of time or strokes gets one more than the limit", (t) => {
   const { game, pass, side, ball } = setup(t, ["Ann", "Bob"], { limit: 5, seconds: 60 });
   pass(3500);
   for (let i = 0; i < 6; i++) {
-    game.shoot("ann", i % 2 ? AHEAD : -AHEAD, 0.1);
+    game.shoot("ann", i % 2 ? AHEAD : -AHEAD, 0.03);
     pass(2500);
   }
   assert.deepEqual([ball("ann").strokes, ball("ann").done], [5, true]);
@@ -151,16 +190,16 @@ test("one ball for a team: they take turns, and nobody has to wait for people wh
   pass(3500);
   const first = ball("ann").shooter!;
   const second = first === "ann" ? "bob" : "ann";
-  game.shoot(second, AHEAD, 0.1);
+  game.shoot(second, AHEAD, 0.03);
   assert.equal(ball("ann").strokes, 0, "not their turn");
-  game.shoot(first, AHEAD, 0.1);
+  game.shoot(first, AHEAD, 0.03);
   assert.deepEqual([ball("ann").strokes, ball("ann").shooter], [1, second]);
   pass(2000);
   pass(21_000);
   assert.equal(ball("ann").shooter, first, "too slow");
   game.setOnline(first, false);
   assert.equal(ball("ann").shooter, second);
-  game.shoot(second, AHEAD, 0.1);
+  game.shoot(second, AHEAD, 0.03);
   assert.equal(ball("ann").shooter, second, "the only one here");
   game.leave(first);
   assert.deepEqual(ball("bob" === first ? "ann" : "bob").owners, [second]);
@@ -185,7 +224,7 @@ test("a ball that is hit rolls on, unless the host turned that off", (t) => {
   for (const bump of [true, false]) {
     const { game, sent, pass } = setup(t, ["Ann", "Bob"], { bump });
     pass(3500);
-    game.shoot("ann", AHEAD, 0.2);
+    game.shoot("ann", AHEAD, 0.07);
     pass(4000);
     game.shoot("bob", AHEAD, 0.5);
     pass(4000);

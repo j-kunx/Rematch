@@ -2,7 +2,7 @@
 
 A private website for multiplayer browser games with friends. One shared password (or an invite link) lets people in; everything else is locked.
 
-People meet in a room with a 4-letter code. The host picks a game, everyone moves into it together, and the room stays open in the background.
+People meet in a room with a 4-letter code. The host picks a game, guests can propose one, everyone moves into it together, and the room stays open in the background.
 
 | Game | Path | Where it comes from |
 | --- | --- | --- |

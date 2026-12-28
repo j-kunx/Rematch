@@ -39,6 +39,8 @@ export type Room = {
   readonly more: Record<ModuleId, any>;
   /** Teams for all games that have them. */
   readonly teams: Teams;
+  /** Which game each guest would like to play. */
+  readonly proposals: Map<string, GameId>;
   playing: { game: GameId; url: string } | null;
   lastActive: number;
 };
@@ -119,7 +121,7 @@ export class Rooms {
     const room: Room = {
       code, host: host.id, members: new Map(), banned: new Set(),
       game: "geobingo", language, scribble: defaultScribble(), beatguess: defaultBeatGuess(), fuse: defaultFuse(), wordhints: defaultWordhints(), luegen: defaultLuegen(), poker: defaultPoker(),
-      golf: defaultGolf(), geoduel: defaultGeoDuel(), more: defaultMore(), teams: new Map(), playing: null, lastActive: Date.now(),
+      golf: defaultGolf(), geoduel: defaultGeoDuel(), more: defaultMore(), teams: new Map(), proposals: new Map(), playing: null, lastActive: Date.now(),
     };
     this.#rooms.set(code, room);
     this.#events.created(room, host);
@@ -183,6 +185,7 @@ export class Rooms {
     const member = room.members.get(id);
     if (!member) return;
     room.members.delete(id);
+    room.proposals.delete(id);
     clearTimeout(member.awayTimer);
     if (room.awayHost === id) room.awayHost = undefined;
     for (const stream of member.streams) {
@@ -213,6 +216,7 @@ export class Rooms {
 
   #setHost(room: Room, id: string, keepAwayHost = false): void {
     room.host = id;
+    room.proposals.delete(id); // Hosts just pick
     if (!keepAwayHost) room.awayHost = undefined;
     this.#events.hostChanged(room);
   }
@@ -247,6 +251,7 @@ export class Rooms {
       maxPlayers: MAX_PLAYERS,
       game: room.game,
       language: room.language,
+      proposals: Object.fromEntries(room.proposals),
       playing: room.playing,
     };
     for (const member of room.members.values()) {

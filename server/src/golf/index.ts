@@ -57,7 +57,7 @@ export function attachGolf(
   });
 
   function listen(socket: Socket, id: string): void {
-    const schema = z.tuple([z.number().min(-10).max(10), z.number().min(0).max(1), z.boolean()]);
+    const schema = z.tuple([z.number().min(-10).max(10), z.number().min(0).max(1)]);
     socket.on("shoot", (...raw: unknown[]) => {
       if (!eventLimiter.hit(socket.id)) return;
       const args = schema.safeParse(raw);

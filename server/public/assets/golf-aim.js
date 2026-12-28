@@ -6,9 +6,8 @@ const RADIUS = 0.2;
 const QUARTERS = 4;
 const START = 0.5; // From the middle of the ball, at the edge of the ring
 const SHORTEST = 0.3; // Without any power it still points somewhere.
-const LONGEST = 5.5;
+const LONGEST = 9;
 const GAP = 0.07;
-const CHIP = Math.atan(0.5 / 0.62); // How steeply a chip leaves
 const STOPS = ["#7ee08a", "#ffd04d", "#ff8a3c", "#ff4a3d"].map((color) => new THREE.Color(color));
 
 const reach = (power) => SHORTEST + power * (LONGEST - SHORTEST);
@@ -46,12 +45,10 @@ export class Aim {
     this.meter.hidden = true;
   }
 
-  show(position, angle, power = 0, chip = false) {
+  show(position, angle, power = 0) {
     this.group.visible = true;
     this.group.position.set(position.x, position.y - RADIUS + 0.05, position.z);
     this.group.rotation.y = -angle;
-    this.beam.rotation.z = chip ? CHIP : 0;
-    this.beam.scale.x = chip ? 0.45 : 1; // Pointing up it would leave the screen.
 
     const corners = this.beam.geometry.attributes.position;
     for (let i = 0; i < QUARTERS; i++) {

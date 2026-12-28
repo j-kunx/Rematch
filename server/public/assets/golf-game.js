@@ -1,6 +1,6 @@
 import { bust, skinOf } from "./character.js";
 import { Aim } from "./golf-aim.js";
-import { Course } from "./golf-scene.js";
+import { Course, groundAt } from "./golf-scene.js";
 import { icon } from "./drawing.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
@@ -20,7 +20,7 @@ const LOUD = '<path d="M11 5 6 9H2v6h4l5 4zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 
 const MUTE = '<path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>';
 const TEAM_COLORS = ["#ff5a45", "#4d9bff", "#ffd04d", "#5fd068"];
 const TEAM_NAMES = ["Red", "Blue", "Yellow", "Green"];
-const DELAY = 0.1; // Balls are shown this many seconds late, so that they move smoothly.
+const DELAY = 0.075; // Balls are shown this many seconds late, so that they move smoothly.
 const RADIUS = 0.2;
 const TRAIL = 22; // Points in the stripe behind a fast ball
 const touch = matchMedia("(pointer: coarse)");
@@ -44,11 +44,11 @@ const canShoot = () => {
 // --- The view ---
 const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true });
 renderer.shadowMap.enabled = true;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+// Keeps strong colours, but bright spots stay soft.
+renderer.toneMapping = THREE.NeutralToneMapping;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-const course = new Course(scene);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1300);
+const course = new Course(scene, renderer);
 new ResizeObserver(() => {
   const { clientWidth: width, clientHeight: height } = document.body;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -57,27 +57,54 @@ new ResizeObserver(() => {
   camera.updateProjectionMatrix();
 }).observe(document.body);
 
-const view = { yaw: -Math.PI / 2, pitch: 0.42, distance: 7, target: new THREE.Vector3(), eye: new THREE.Vector3(0, 12, 12) };
+const view = { yaw: -Math.PI / 2, pitch: 0.45, distance: 11, target: new THREE.Vector3(), shown: undefined, far: undefined, since: 0 };
 let overview = false;
 let watching; // The key of a ball picked on the right
 
+/** Moves a value towards a goal, the same way at every frame rate. */
+const ease = (from, to, rate, passed) => to + (from - to) * Math.exp(-rate * passed);
+const goal = new THREE.Vector3();
 function moveCamera(passed) {
   const mine = myBall();
   const others = state?.balls.filter((ball) => !ball.done) ?? [];
   const followed = !mine || mine.done ? others.find((ball) => ball.key === watching) ?? others[0] : others.find((ball) => ball.key === watching) ?? mine;
   const ball = shown(followed);
   const far = !ball || overview || !(state.phase === "play" || (state.phase === "intro" && skipped));
+  const subject = far ? "hole" : followed.key;
+  const now = performance.now();
+  if (view.shown !== subject) {
+    view.shown = subject;
+    view.since = now;
+  }
+  goal.copy(far ? course.center : ball.ahead ?? ball.mesh.position);
+  // The camera glides to something new, and then holds on to it: a fast ball must not run away from it.
+  const gliding = Math.max(0, 1 - (now - view.since) / 900);
+  const jumped = !far && !gliding && view.target.distanceTo(goal) > 12;
+  if (jumped) view.since = now;
+  const hold = calm.matches ? 1000 : far ? 4 : gliding || jumped ? 5 + (1 - gliding) * 20 : 25;
+  view.target.x = ease(view.target.x, goal.x, hold, passed);
+  view.target.z = ease(view.target.z, goal.z, hold, passed);
+  // Hops and steps are followed more softly.
+  view.target.y = ease(view.target.y, goal.y, Math.min(hold, 9), passed);
+
+  // It moves back a little while the ball is fast, and closes in as the ball comes to rest.
+  const speed = far ? 0 : Math.min(1, Math.hypot(...(ball.speed ?? [0, 0])) / 45);
+  view.rush = ease(view.rush ?? 0, ball?.still ? 0 : speed, speed > (view.rush ?? 0) ? 5 : 1.8, passed);
   // Tall screens need more distance to show the whole hole.
-  const distance = far ? course.size * Math.max(0.95, 1.25 / camera.aspect) + 5 : view.distance;
-  const pitch = far ? 0.95 : view.pitch;
-  const goal = far ? course.center : ball.mesh.position;
-  const speed = calm.matches ? 1 : 1 - Math.exp(-passed * (far ? 3 : 7));
-  view.target.lerp(goal, speed);
-  const eye = new THREE.Vector3(
-    goal.x - Math.cos(view.yaw) * Math.cos(pitch) * distance, goal.y + Math.sin(pitch) * distance + 0.4, goal.z - Math.sin(view.yaw) * Math.cos(pitch) * distance);
-  view.eye.lerp(eye, performance.now() - turned < 300 ? 1 - Math.exp(-passed * 25) : speed);
-  camera.position.copy(view.eye);
-  camera.lookAt(view.target);
+  const distance = far ? course.size * Math.max(0.95, 1.25 / camera.aspect) + 5 : view.distance * (1 + view.rush * 0.4);
+  const settle = calm.matches ? 1000 : performance.now() - turned < 300 ? 30 : 6;
+  view.away = ease(view.away ?? distance, distance, settle, passed);
+  view.tilt = ease(view.tilt ?? 0.95, far ? 0.95 : view.pitch, settle, passed);
+
+  const flat = Math.cos(view.tilt) * view.away;
+  camera.position.set(
+    view.target.x - Math.cos(view.yaw) * flat, view.target.y + Math.sin(view.tilt) * view.away + 0.4, view.target.z - Math.sin(view.yaw) * flat);
+  // It never sinks into a higher part of the hole.
+  const under = far || !hole ? undefined : groundAt(hole.hole, camera.position.x, camera.position.z);
+  view.lift = ease(view.lift ?? 0, under === undefined ? 0 : Math.max(0, under + 1.4 - camera.position.y), 8, passed);
+  camera.position.y += view.lift;
+  camera.lookAt(view.target.x, view.target.y + (far ? 0 : 0.8), view.target.z);
+  course.light(goal, far);
 }
 
 // --- Balls ---
@@ -162,6 +189,24 @@ function moveBalls(t, passed) {
     const old = before.get(key) ?? [key, x, y, z, hidden];
     const jump = Math.hypot(x - old[1], z - old[3]) > 6 || (old[4] && !hidden);
     const [px, py, pz] = jump ? [x, y, z] : [1, 2, 3].map((i) => old[i] + ([x, y, z][i - 1] - old[i]) * k);
+    // In a tunnel: the ball drops in where it is, while the camera already moves to the other end.
+    if (hidden && Math.hypot(x - ball.mesh.position.x, z - ball.mesh.position.z) > 2) {
+      ball.ahead = new THREE.Vector3(x, y + RADIUS, z);
+      ball.sink += passed;
+      ball.mesh.position.y -= passed * 3;
+      ball.mesh.visible = ball.sink < 0.2;
+      ball.still = false;
+      ball.speed = undefined;
+      continue;
+    }
+    if (ball.ahead && !hidden) {
+      ball.ahead = undefined;
+      ball.path.length = 0;
+      ball.pop = 0.15;
+      play("putt");
+    }
+    ball.pop = Math.max(0, (ball.pop ?? 0) - passed);
+    ball.mesh.scale.setScalar(1 - ball.pop * 4);
     const gone = hidden && k > 0.5;
     ball.sink = gone ? ball.sink + passed : 0;
     ball.mesh.visible = ball.sink < 0.2;
@@ -220,7 +265,6 @@ function moveTags() {
 // --- Hitting the ball ---
 // A mouse is caught by the page: moving it turns the view, and the ball goes where the view points.
 // Holding the button and moving forward sets the power, moving back lowers it. On touch screens this begins at the ball.
-let chip = false;
 let power; // While pushing: 0 to 1
 let pushed; // How far, in pixels
 let turned = 0; // When the view was last turned by hand
@@ -239,7 +283,7 @@ const onScreen = (position) => {
 
 function showAim() {
   const mine = shown(myBall());
-  if (mine && canShoot() && !overview && !watching) aim.show(mine.mesh.position, view.yaw, power, chip);
+  if (mine && canShoot() && !overview && !watching) aim.show(mine.mesh.position, view.yaw, power);
   else aim.hide();
   canvas.classList.toggle("pushing", pushed !== undefined);
 }
@@ -255,18 +299,12 @@ function turn(dx, dy, speed = 1) {
 }
 function shoot() {
   if (power !== undefined && canShoot()) {
-    socket.emit("shoot", Math.atan2(Math.sin(view.yaw), Math.cos(view.yaw)), power, chip);
-    setChip(false);
+    socket.emit("shoot", Math.atan2(Math.sin(view.yaw), Math.cos(view.yaw)), power);
   }
   cancel();
 }
 function cancel() {
   power = pushed = charging = undefined;
-}
-function setChip(on) {
-  chip = on && (myBall()?.chips ?? 0) > 0;
-  $("chip").setAttribute("aria-pressed", chip);
-  if (state) setText($("hint"), hint());
 }
 /** Ends the reveal of the hole for this player. */
 function skip() {
@@ -331,7 +369,7 @@ for (const type of ["pointerup", "pointercancel"]) {
     if (pushed !== undefined) type === "pointerup" ? shoot() : cancel();
   });
 }
-const zoom = (factor) => (view.distance = Math.min(24, Math.max(4, view.distance * factor)));
+const zoom = (factor) => (view.distance = Math.min(45, Math.max(4, view.distance * factor)));
 canvas.addEventListener("wheel", (event) => {
   event.preventDefault();
   zoom(Math.exp(event.deltaY * 0.001));
@@ -349,7 +387,6 @@ addEventListener("keydown", (event) => {
     event.preventDefault();
     if (!event.repeat && canShoot() && !overview) charging = performance.now();
   } else if (event.repeat) return;
-  else if (code === "KeyC") setChip(!chip);
   else if (code === "KeyV") setOverview(!overview);
   else if (code === "Escape") cancel();
 });
@@ -375,10 +412,6 @@ function setOverview(on) {
   $("overview").setAttribute("aria-pressed", on);
   cancel();
 }
-$("chip").addEventListener("click", () => {
-  setChip(!chip);
-  $("chip").blur();
-});
 $("overview").addEventListener("click", () => {
   setOverview(!overview);
   $("overview").blur();
@@ -391,7 +424,6 @@ function hint() {
   if ((state.phase !== "play" && state.phase !== "intro") || !ball) return "";
   if (ball.done) return state.balls.some((b) => !b.done) ? "Pick a name on the right to watch them" : "";
   if (ball.shooter !== state.you) return `${playerOf(ball.shooter)?.name ?? "A teammate"} hits next`;
-  if (chip) return "Your chip flies over rails. You get one per hole.";
   if (touch.matches) return ball.strokes || hole?.index > 1 ? "" : "Push forward from your ball and let go. Drag beside it to aim.";
   if (!caught() && !refused) return "Click to aim with the mouse";
   if (!ball.strokes && hole?.index < 2) return `${refused ? "Drag with the right button" : "Move the mouse"} to aim. Hold the left button, push forward and let go.`;
@@ -400,9 +432,6 @@ function hint() {
 const number = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 function renderInfo() {
   const ball = myBall();
-  $("chip").disabled = !ball?.chips || ball.done;
-  setText($("chips"), ball?.chips ?? 0);
-  if (chip && !ball?.chips) setChip(false);
   setText($("keys"), caught() ? "Right click calls a shot off. Esc frees the mouse." : "");
   const me = playerOf(state.you);
   setText($("me"), me?.name ?? "");
@@ -490,9 +519,8 @@ socket.on("hole", (next) => {
   watching = undefined;
   skipped = false;
   setOverview(false);
-  setChip(false);
   view.yaw = -Math.PI / 2; // Every hole leads away from its tee in this direction.
-  view.pitch = 0.42;
+  view.pitch = 0.45;
 });
 socket.on("state", (next) => {
   const old = state;

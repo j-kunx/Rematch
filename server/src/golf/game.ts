@@ -28,7 +28,6 @@ type Played = {
   turn: number;
   turnSince: number;
   strokes: number;
-  chips: number;
   done: boolean;
   /** Balls on the tee do not touch each other. */
   ghost: boolean;
@@ -43,8 +42,6 @@ type Deps = {
   ended(): void;
 };
 
-/** Chips for each ball on each hole. */
-const CHIPS = 1;
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 export default class Game {
@@ -189,7 +186,7 @@ export default class Game {
     const team = this.#shares() ? this.#balls.find((b) => this.#player(b.owners[0]!)?.team === player.team) : undefined;
     if (team) return void team.owners.push(player.id);
     this.#balls.push({
-      key: ++this.#keys, ball: this.#world.tee(), owners: [player.id], turn: 0, turnSince: Date.now(), strokes: 0, chips: CHIPS, done: false, ghost: true,
+      key: ++this.#keys, ball: this.#world.tee(), owners: [player.id], turn: 0, turnSince: Date.now(), strokes: 0, done: false, ghost: true,
     });
   }
 
@@ -280,13 +277,12 @@ export default class Game {
     if (!this.#player(this.#shooter(played)!)?.online) this.#nextTurn(played);
   }
 
-  shoot(id: string, angle: number, power: number, chip = false): void {
+  shoot(id: string, angle: number, power: number): void {
     if (this.phase !== "play" && this.phase !== "intro") return;
     const played = this.#balls.find((b) => this.#shooter(b) === id);
-    if (!played || played.done || !played.ball.resting || (chip && !played.chips)) return;
-    if (chip) played.chips -= 1;
+    if (!played || played.done || !played.ball.resting) return;
     played.strokes += 1;
-    this.#world.shoot(played.ball, angle, power, chip);
+    this.#world.shoot(played.ball, angle, power);
     this.#fx("putt", played);
     if (played.owners.length > 1) this.#nextTurn(played);
     this.#update();
@@ -399,7 +395,7 @@ export default class Game {
       format: this.#settings.teams ? this.#settings.format : null,
       players: this.players.map(({ id, name, avatar, team, online }) => ({ id, name, avatar, team, online })),
       balls: this.#balls.map((b) => ({
-        key: b.key, owners: [...b.owners], shooter: b.done ? null : this.#shooter(b), strokes: b.strokes, chips: b.chips, done: b.done, holed: b.ball.holed,
+        key: b.key, owners: [...b.owners], shooter: b.done ? null : this.#shooter(b), strokes: b.strokes, done: b.done, holed: b.ball.holed,
       })),
       sides: this.#ranking(),
       winners: this.#winners,

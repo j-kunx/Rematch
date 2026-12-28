@@ -70,6 +70,7 @@ type State = {
   code: string; you: string; host: string; game: string; language: string;
   members: { id: string; name: string; avatar: number[]; online: boolean }[];
   playing: null | { game: string; url: string };
+  proposals: Record<string, string>;
   lobby: any;
 };
 /** Opens a room the way the room page does and remembers the newest state. */
@@ -174,6 +175,42 @@ test("signed-in players get the maps key, outsiders' sockets are refused", async
   assert.match(await (await fetch(`${base}/geobingo/config.js`, { headers: { cookie } })).text(), /test-maps-key/);
   await assert.rejects(connect("rematch=nope"));
   await assert.rejects(connect(cookie, "https://evil.example"));
+});
+
+test("guests propose games and the host picks one", async () => {
+  const [annCookie, bobCookie, cemCookie] = [await login("Ann"), await login("Bob"), await login("Cem")];
+  const code = await createRoom(annCookie);
+  const ann = await enter(annCookie, code);
+  assert.equal(await act(bobCookie, code, "propose", { game: "golf" }), 403, "only people in the room");
+  const bob = await enter(bobCookie, code);
+  const cem = await enter(cemCookie, code);
+  const [bobId, cemId] = [bob.state.you, cem.state.you];
+  const proposals = async (expected: object) => {
+    await ann.when((s) => JSON.stringify(s.proposals) === JSON.stringify(expected));
+  };
+
+  assert.equal(await act(annCookie, code, "propose", { game: "golf" }), 400, "the host just picks");
+  assert.equal(await act(bobCookie, code, "propose", { game: "chess" }), 400);
+  assert.equal(await act(bobCookie, code, "propose", { game: "geobingo" }), 400, "already picked");
+  assert.equal(await act(bobCookie, code, "choose", { game: "golf" }), 403);
+  assert.equal(await act(bobCookie, code, "propose", { game: "golf" }), 200);
+  assert.equal(await act(bobCookie, code, "propose", { game: "poker" }), 200);
+  assert.equal(await act(cemCookie, code, "propose", { game: "blast" }), 200);
+  await proposals({ [bobId]: "poker", [cemId]: "blast" });
+  assert.equal(ann.state.game, "geobingo");
+
+  assert.equal(await act(annCookie, code, "choose", { game: "poker" }), 200);
+  await proposals({ [cemId]: "blast" });
+  assert.equal(await act(cemCookie, code, "propose", { game: null }), 200);
+  await proposals({});
+
+  await act(bobCookie, code, "propose", { game: "golf" });
+  await act(cemCookie, code, "propose", { game: "golf" });
+  await act(cemCookie, code, "leave");
+  await proposals({ [bobId]: "golf" });
+  await act(annCookie, code, "host", { id: bobId });
+  await proposals({});
+  for (const page of [ann, bob, cem]) page.close();
 });
 
 test("two players play a round, and only the host is in charge", async () => {

@@ -189,7 +189,7 @@
 }
 .strength {
   grid-column: 1 / -1;
-  height: 1.15rem;
+  height: 0.8rem;
   border-radius: 6px;
   background: var(--page);
   overflow: hidden;
@@ -197,7 +197,7 @@
 .strength i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #7ee08a, #ffd04d 45%, #ff8a3c 72%, #ff4a3d);
+  background: linear-gradient(90deg, #7ee08a, #ffd04d 50%, #ff4a3d);
 }
 #tools {
   position: absolute;
@@ -260,18 +260,6 @@ kbd {
   font: 700 0.85rem/1.35rem Schibsted, sans-serif;
   text-align: center;
   opacity: 0.75;
-}
-#chips {
-  min-width: 1.35rem;
-  border-radius: 5px;
-  background: var(--ink);
-  color: var(--page);
-  font-size: 0.9rem;
-  line-height: 1.35rem;
-  text-align: center;
-}
-#chip:disabled #chips {
-  background: var(--line);
 }
 #keys {
   min-height: 1.2rem;

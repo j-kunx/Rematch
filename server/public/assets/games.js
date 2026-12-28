@@ -31,7 +31,7 @@ export const games = {
     group: "action",
     short: "Everyone putts at once",
     name: "Mini Golf",
-    about: "Everyone plays at once. Bank it, chip it, bounce it off a spring. Alone or in teams.",
+    about: "Everyone plays at once. Bank it off the rails, jump a gap, bounce it off a spring. Alone or in teams.",
   },
   geoduel: {
     group: "words",

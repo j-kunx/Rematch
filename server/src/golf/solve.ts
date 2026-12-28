@@ -27,7 +27,7 @@ export function solve(hole: Hole, shots: number, most: number): { strokes: numbe
       for (let i = 0; i < shots; i++) {
         const ball = structuredClone(spot);
         let t = random() * 20;
-        world.shoot(ball, random() * 2 * Math.PI, random(), strokes === 1 && i % 3 === 0);
+        world.shoot(ball, random() * 2 * Math.PI, random());
         let event;
         while (!ball.resting && !event) event = world.step(ball, (t += STEP));
         if (event === "cup") return { strokes, reached };
@@ -42,23 +42,23 @@ export function solve(hole: Hole, shots: number, most: number): { strokes: numbe
   return { strokes: undefined, reached };
 }
 
-export type Shot = { angle: number; power: number; chip: boolean; t: number };
+export type Shot = { angle: number; power: number; t: number };
 /** Plays one shot from the tee. Returns the ball if it went in. */
-export function ace(hole: Hole, { angle, power, chip, t }: Shot, world = new World(hole)): Ball | undefined {
+export function ace(hole: Hole, { angle, power, t }: Shot, world = new World(hole)): Ball | undefined {
   const ball = world.tee();
-  world.shoot(ball, angle, power, chip);
+  world.shoot(ball, angle, power);
   let event;
   while (!ball.resting && !event) event = world.step(ball, (t += STEP));
   return event === "cup" ? ball : undefined;
 }
 /** Looks for different ways to get a hole in one. */
-export function findAces(hole: Hole, chip: boolean, tries: number): { shot: Shot; ball: Ball }[] {
+export function findAces(hole: Hole, tries: number): { shot: Shot; ball: Ball }[] {
   const world = new World(hole);
-  const random = seeded(chip ? 11 : 5);
+  const random = seeded(5);
   const found: { shot: Shot; ball: Ball }[] = [];
   const round = (n: number) => Math.round(n * 1000) / 1000;
   for (let i = 0; i < tries; i++) {
-    const shot = { angle: round(random() * 2 * Math.PI), power: round(0.25 + random() * 0.75), chip, t: round(random() * 12) };
+    const shot = { angle: round(random() * 2 * Math.PI), power: round(0.25 + random() * 0.75), t: round(random() * 12) };
     const ball = ace(hole, shot, world);
     if (ball) found.push({ shot, ball });
   }

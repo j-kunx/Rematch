@@ -10,9 +10,7 @@ const shots = Number(count);
 for (const { course, hole } of holesOf(name as CourseId | "all").filter(({ hole }) => hole.name.includes(part))) {
   const { strokes, reached } = solve(hole, shots, 6);
   console.log(`${course.padEnd(10)} ${hole.name.padEnd(18)} par ${hole.par}  solved in ${strokes ?? "-"}  tried from ${reached.join(" ")}  `);
-  for (const chip of [false, true]) {
-    const found = findAces(hole, chip, 3000);
-    const best = found.map((f) => ({ ...f, tricks: tricksOf(f.ball.feats, 1) })).sort((a, b) => b.tricks.length - a.tricks.length)[0];
-    console.log(`    ${chip ? "chips" : "putts"}: ${found.length} of 3000 in one`, best ? JSON.stringify(best.shot) + " " + best.tricks.join(", ") : "");
-  }
+  const found = findAces(hole, 3000);
+  const best = found.map((f) => ({ ...f, tricks: tricksOf(f.ball.feats, 1) })).sort((a, b) => b.tricks.length - a.tricks.length)[0];
+  console.log(`    ${found.length} of 3000 in one`, best ? JSON.stringify(best.shot) + " " + best.tricks.join(", ") : "");
 }

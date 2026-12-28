@@ -3,6 +3,7 @@ import { freeSeat } from "./art.js";
 import { avatarSaver, bust, characterMaker } from "./character.js";
 import { games, groups } from "./games.js";
 import { lobbyFor } from "./lobbies.js";
+import { el } from "./lobby-parts.js";
 import { scene } from "./scenes.js";
 
 const $ = (id) => document.getElementById(id);
@@ -120,12 +121,15 @@ function buildPicker() {
     const short = document.createElement("span");
     short.className = "short";
     short.textContent = game.short;
+    const by = document.createElement("span");
+    by.className = "by";
+    art.append(by);
     button.append(art, name, short);
     button.addEventListener("click", () => {
       $("picker").close();
-      if (state.game !== id) act("choose", { game: id });
+      if (state.game !== id) act(state.you === state.host ? "choose" : "propose", { game: id });
     });
-    picks.set(id, button);
+    picks.set(id, { button, by });
     $("shelf").append(button);
   }
   for (const [id, name] of [["", "All"], ...Object.entries(groups)]) {
@@ -139,16 +143,56 @@ function buildPicker() {
 }
 function filter(group) {
   for (const button of $("filters").children) button.setAttribute("aria-pressed", button.dataset.group === group);
-  for (const [id, button] of picks) button.hidden = Boolean(group) && games[id].group !== group;
+  for (const [id, { button }] of picks) button.hidden = Boolean(group) && games[id].group !== group;
 }
 $("change").addEventListener("click", () => {
   filter("");
   $("picker").showModal();
-  picks.get(state.game).focus();
+  picks.get(state.game).button.focus();
 });
 $("picker-close").addEventListener("click", () => $("picker").close());
 // The content fills the dialog, so a click on the dialog itself is one beside it.
 $("picker").addEventListener("click", (event) => event.target === $("picker") && $("picker").close());
+
+/** The proposed games, oldest first, each with the ids of everyone who wants it. */
+function proposedGames() {
+  const all = new Map();
+  for (const [id, game] of Object.entries(state.proposals)) all.set(game, [...(all.get(game) ?? []), id]);
+  return all;
+}
+const listNames = new Intl.ListFormat("en");
+/** "You, Ann and 2 more" */
+function namesOf(ids) {
+  const names = ids.map((id) => (id === state.you ? "you" : state.members.find((member) => member.id === id).name));
+  return listNames.format(names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names);
+}
+
+let shownProposals;
+function renderProposals(isHost) {
+  const all = proposedGames();
+  for (const [id, { button, by }] of picks) {
+    const ids = all.get(id);
+    const text = ids ? `Proposed by ${namesOf(ids)}` : "";
+    setText(by, text);
+    button.setAttribute("aria-label", [`${games[id].name}: ${games[id].short}`, text].filter(Boolean).join(". "));
+  }
+  const entries = [...all].map(([id, ids]) => ({ id, mine: ids.includes(state.you), names: namesOf(ids) }));
+  const now = JSON.stringify([isHost, entries]);
+  if (now === shownProposals) return;
+  shownProposals = now;
+  const focused = $("proposal-list").contains(document.activeElement) && document.activeElement.dataset.game;
+  $("proposals").hidden = !entries.length;
+  $("proposal-list").replaceChildren(...entries.map(({ id, mine, names }) => {
+    const label = isHost ? "Pick" : mine ? "Take back" : "Me too";
+    const button = el("button", { type: "button", className: "btn", attrs: { "data-game": id, "aria-label": `${label}: ${games[id].name}` } }, label);
+    button.addEventListener("click", () => (isHost ? act("choose", { game: id }) : act("propose", { game: mine ? null : id })));
+    return el("li", {},
+      el("div", { className: "cover" }, scene(id)),
+      el("div", { className: "what" }, el("b", {}, games[id].name), el("small", {}, `by ${names}`)),
+      button);
+  }));
+  if (focused) ($("proposal-list").querySelector(`[data-game="${focused}"]`) ?? $("change")).focus();
+}
 
 function render() {
   const { members, host, you, playing } = state;
@@ -166,11 +210,14 @@ function render() {
   setText($("title"), isHost ? game.name : `${hostName} picked ${game.name}`);
   setText($("about"), game.about);
   setText($("wait"), `Waiting for ${hostName} to start`);
-  $("start").hidden = $("change").hidden = !isHost;
+  $("start").hidden = !isHost;
+  setText($("change"), isHost ? "Change game" : "Propose a game");
+  setText($("picker-title"), isHost ? "Choose a game" : "Propose a game");
   $("wait").hidden = isHost;
 
-  for (const [id, button] of picks) button.setAttribute("aria-pressed", id === state.game);
-  if ($("picker").open && (!isHost || playing)) $("picker").close();
+  for (const [id, { button }] of picks) button.setAttribute("aria-pressed", id === state.game);
+  renderProposals(isHost);
+  if ($("picker").open && playing) $("picker").close();
 
   setText($("count"), `${members.length} ${members.length === 1 ? "player" : "players"} in the room`);
   renderPeople(isHost);

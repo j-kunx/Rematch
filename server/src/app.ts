@@ -327,12 +327,30 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
     rooms.update(room);
     res.json({});
   });
+  // Guests propose one game at a time. No game takes the proposal back.
+  roomApi.post("/propose", (req, res) => {
+    const room = roomOf(res);
+    const you = sessionOf(res).id;
+    const { game = null } = req.body ?? {};
+    const id = GAMES.find((g) => g === game);
+    const error = room.host === you ? "You are the host, so you can pick the game yourself."
+      : game !== null && !id ? "This game does not exist."
+        : id === room.game ? "This game is already picked." : undefined;
+    if (error) return void res.status(400).json({ error });
+    if (room.proposals.get(you) !== id) {
+      room.proposals.delete(you); // So that the newest one comes last
+      if (id) room.proposals.set(you, id);
+      rooms.update(room);
+    }
+    res.json({});
+  });
   roomApi.use(requireHost);
   roomAction("choose", (room, { game }) => {
     const id = GAMES.find((g) => g === game);
     if (!id) return "This game does not exist.";
     if (room.playing) return "End the current game first.";
     room.game = id;
+    for (const [person, proposed] of room.proposals) if (proposed === id) room.proposals.delete(person);
   });
   roomAction("language", (room, { language }) => {
     const lang = LANGUAGES.find((l) => l === language);

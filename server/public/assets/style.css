@@ -492,6 +492,43 @@ dialog .maker {
   grid-area: change;
   align-self: start;
 }
+/* No area of its own: without proposals there is no empty row. */
+.proposals {
+  grid-column: 1 / -1;
+}
+.proposals ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+.proposals li {
+  display: grid;
+  grid-template-columns: 3.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.5rem;
+  border-radius: 9px;
+  background: var(--panel);
+}
+.proposals .cover {
+  grid-area: auto;
+  align-self: center;
+  border-radius: 6px;
+}
+.proposals .what {
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.proposals small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.proposals .btn {
+  padding: 0.4rem 0.7rem;
+  font-size: 1rem;
+}
 .wait {
   max-width: 17rem;
   font-size: 1.1rem;
@@ -558,6 +595,7 @@ dialog .maker {
 }
 /* Low enough for all three rows to fit in the window */
 .pick .cover {
+  position: relative;
   aspect-ratio: auto;
   height: clamp(6.5rem, calc((100dvh - 14.5rem) / 3 - 4.2rem), 13rem);
 }
@@ -567,6 +605,24 @@ dialog .maker {
 }
 .pick .cover {
   transition: transform 120ms;
+}
+.by {
+  position: absolute;
+  inset: auto 0.4rem 0.4rem;
+  overflow: hidden;
+  width: fit-content;
+  max-width: calc(100% - 0.8rem);
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.by:empty {
+  display: none;
 }
 .pick:hover .cover {
   transform: translateY(-4px);

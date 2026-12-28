@@ -4,7 +4,7 @@ import type { Hole, Wall } from "./physics.ts";
 import type { Format } from "./settings.ts";
 
 // What the server and server/public/assets/golf-game.js say to each other.
-// Client to server: shoot(angle, power, chip). The angle is in radians from the x axis towards z, the power from 0 to 1.
+// Client to server: shoot(angle, power). The angle is in radians from the x axis towards z, the power from 0 to 1.
 // ready(index) while the scores of that hole are shown: go on, once everyone wants to.
 
 /** intro: the hole is shown, but whoever is quick may already hit. play: everyone plays at once. score: results of the hole. end: the final result. */
@@ -18,8 +18,6 @@ export type BallView = {
   /** Who may hit it next. */
   shooter: string | null;
   strokes: number;
-  /** Chips left on this hole. */
-  chips: number;
   /** In the cup, or out of strokes. */
   done: boolean;
   holed: boolean;
