@@ -103,7 +103,7 @@ export const games = {
     group: "words",
     short: "One letter, many categories",
     name: "Stadt Land Fluss",
-    about: "One letter, several categories, and the first one who is done stops the clock. Doubtful answers go to a vote.",
+    about: "One letter, several categories, and the first one who is done stops the clock. Then everyone votes out what does not count.",
   },
   cloudstead: {
     group: "cards",

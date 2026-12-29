@@ -2,7 +2,7 @@ import { bust } from "./character.js";
 import { icon } from "./drawing.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
-import { begins, plausible } from "./stadtlandfluss-shared.js";
+import { filled } from "./stadtlandfluss-shared.js";
 
 const TEXT = {
   en: {
@@ -11,17 +11,14 @@ const TEXT = {
     how: "Fill in everything with this letter, then press Stop.",
     used: "Already drawn:",
     write: (letter) => `Everything with ${letter}`,
-    stop: "Stop!", stopHint: "First fill in every field with something that fits the letter",
+    stop: "Stop!", stopHint: "First fill in every field",
     enough: "That's all I know", more: "Keep writing",
     stopped: (name) => `${name} stopped! Quick!`, youStopped: "You stopped the clock",
     timeUp: "Time is up!",
-    starts: (letter) => `Begins with ${letter}?`,
     seconds: "Seconds left", players: "Players", filled: (n, all) => `${n} of ${all} filled in`,
-    category: (n, all) => `Category ${n} of ${all}`,
-    nobody: "Nobody wrote anything here.", empty: "No answer:",
-    wrong: "Wrong letter", known: "Known", struck: "Struck",
-    doubt: "Doubt it", counts: "Counts", not: "Does not count",
-    same: (a, b) => `Are “${a}” and “${b}” the same?`, yes: "Yes", no: "No",
+    vote: "Vote out what does not count", nothing: "No answer", struck: "Struck",
+    down: (n, all) => `Vote out: ${n} of ${all} votes`, up: (n) => `Thumbs up for bonus points: ${n}`, likes: (n) => `${n} 👍 left`, bonus: (n) => `${n} bonus`, search: (text) => `Search the web for “${text}”`,
+    voted: "Done voting", close: "End voting",
     points: (n) => (n === 1 ? "1 point" : `${n} points`),
     ready: "Ready", waiting: "Waiting for the others", next: "Next",
     standings: "Standings",
@@ -35,17 +32,14 @@ const TEXT = {
     how: "Füll alles mit diesem Buchstaben aus und drück dann auf Stopp.",
     used: "Schon gezogen:",
     write: (letter) => `Alles mit ${letter}`,
-    stop: "Stopp!", stopHint: "Füll erst jedes Feld mit etwas aus, das zum Buchstaben passt",
+    stop: "Stopp!", stopHint: "Füll erst jedes Feld aus",
     enough: "Mehr weiß ich nicht", more: "Weiterschreiben",
     stopped: (name) => `${name} hat gestoppt! Schnell!`, youStopped: "Du hast gestoppt",
     timeUp: "Die Zeit ist um!",
-    starts: (letter) => `Beginnt das mit ${letter}?`,
     seconds: "Sekunden übrig", players: "Mitspieler", filled: (n, all) => `${n} von ${all} ausgefüllt`,
-    category: (n, all) => `Kategorie ${n} von ${all}`,
-    nobody: "Hier hat niemand etwas geschrieben.", empty: "Keine Antwort:",
-    wrong: "Falscher Buchstabe", known: "Bekannt", struck: "Gestrichen",
-    doubt: "Anzweifeln", counts: "Zählt", not: "Zählt nicht",
-    same: (a, b) => `Sind „${a}“ und „${b}“ das Gleiche?`, yes: "Ja", no: "Nein",
+    vote: "Stimmt weg, was nicht zählt", nothing: "Keine Antwort", struck: "Gestrichen",
+    down: (n, all) => `Wegstimmen: ${n} von ${all} Stimmen`, up: (n) => `Daumen hoch für Bonuspunkte: ${n}`, likes: (n) => `${n} 👍 übrig`, bonus: (n) => `${n} Bonus`, search: (text) => `„${text}“ im Internet suchen`,
+    voted: "Fertig abgestimmt", close: "Abstimmung beenden",
     points: (n) => (n === 1 ? "1 Punkt" : `${n} Punkte`),
     ready: "Bereit", waiting: "Warten auf die anderen", next: "Weiter",
     standings: "Punktestand",
@@ -70,6 +64,7 @@ const LOUD = '<path d="M11 5 6 9H2v6h4l5 4zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 
 const MUTE = '<path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>';
 const TICK = '<path d="M4.5 12.5 10 18 19.5 6.5"/>';
 const UP = '<path d="M7 11v9H3v-9zM7 11l4-8c2 0 3 1 3 3l-1 4h6c1.5 0 2.3 1 2 2.5l-1.2 6c-.3 1-1 1.5-2 1.5H7"/>';
+const SEARCH = '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>';
 const DOWN = `<g transform="rotate(180 12 12)">${UP}</g>`;
 
 const socket = io({ path: "/stadtlandfluss/socket.io", transports: ["websocket"] });
@@ -112,7 +107,7 @@ const unsent = new Set();
 let sending;
 let resync = false;
 const writing = () => state?.phase === "write" && state.stoppedBy !== state.you;
-const isFull = () => fields.every(({ input }) => plausible(input.value, state.letter));
+const isFull = () => fields.every(({ input }) => filled(input.value));
 
 function flush() {
   clearTimeout(sending);
@@ -121,12 +116,7 @@ function flush() {
   for (const i of unsent) socket.emit("write", sheet, i, fields[i].input.value);
   unsent.clear();
 }
-function mark({ input, row, hint }) {
-  const text = input.value.trim();
-  const wrong = Boolean(text) && !begins(text, state.letter);
-  row.classList.toggle("fits", plausible(text, state.letter));
-  setText(hint, wrong ? t.starts(state.letter) : "");
-}
+const mark = ({ input, row }) => row.classList.toggle("fits", filled(input.value));
 const PLAIN = { autocomplete: "off", autocorrect: "off", autocapitalize: "words", "data-1p-ignore": "", "data-lpignore": "true", "data-bwignore": "", "data-form-type": "other" };
 function buildSheet() {
   sheet = state.round;
@@ -137,10 +127,7 @@ function buildSheet() {
     for (const [key, value] of Object.entries(PLAIN)) input.setAttribute(key, value);
     const label = el("label", "", name);
     label.htmlFor = input.id;
-    const hint = el("small", "hint");
-    hint.id = `hint${i}`;
-    input.setAttribute("aria-describedby", hint.id);
-    const field = { input, hint, row: el("div", "field", label, hint, input, icon(TICK)) };
+    const field = { input, row: el("div", "field", label, input, icon(TICK)) };
     input.addEventListener("input", () => {
       mark(field);
       unsent.add(i);
@@ -160,7 +147,7 @@ $("sheet").addEventListener("keydown", (event) => {
   if (!writing()) return;
   const next = fields[fields.findIndex(({ input }) => input === event.target) + 1];
   if (next) return next.input.focus();
-  const open = fields.find(({ input }) => !plausible(input.value, state.letter));
+  const open = fields.find(({ input }) => !filled(input.value));
   (open ? open.input : $("first")).focus();
 });
 // The keyboard has come up and left less room.
@@ -182,62 +169,69 @@ function renderSheet(isNew) {
 }
 
 // --- Review ---
-/** `key` finds the button again when everything is drawn anew, so that it keeps the focus. */
-function voteButton(key, className, sign, label, action) {
-  const button = el("button", className, ...(sign ? [icon(sign)] : []), label);
+// The rows are only built once and then changed, so that nobody's click gets lost when someone else votes.
+const cards = new Map();
+let builtReview;
+function thumb(id, className, sign, value) {
+  const count = el("b");
+  const button = el("button", `thumb ${className}`, icon(sign), count);
   button.type = "button";
-  button.dataset.key = key;
-  button.addEventListener("click", action);
-  return button;
-}
-function thumb(key, sign, label, count, pressed, action) {
-  const button = voteButton(key, "thumb", sign, sign ? "" : label, action);
-  button.append(el("b", "", count));
-  button.setAttribute("aria-label", `${label}: ${count}`);
-  button.setAttribute("aria-pressed", pressed);
-  button.title = label;
-  return button;
-}
-function answerCard({ id, text, by, wrong, known, up, down, mine, doubted, struck, points }) {
-  const vote = (value) => socket.emit("vote", state.step, id, mine === value ? null : value);
-  const people = by.map(playerOf).filter(Boolean);
-  const badge = el("b", `points p${points}`, points);
-  badge.title = t.points(points);
-  const judge = el("div", "judge");
-  if (wrong) judge.append(el("span", "verdict", t.wrong));
-  else if (doubted) {
-    judge.append(thumb(`up${id}`, UP, t.counts, up, mine === true, () => vote(true)), thumb(`down${id}`, DOWN, t.not, down, mine === false, () => vote(false)));
-    if (struck) judge.append(el("span", "verdict", t.struck));
-  } else {
-    judge.append(voteButton(`down${id}`, "link", "", t.doubt, () => vote(false)));
-    if (known) judge.append(el("span", "known", icon(TICK), t.known));
-  }
-  return el("li", `answer paper${struck ? " struck" : ""}`,
-    el("div", "text", el("span", "", text), badge),
-    el("div", "by", el("span", "faces", ...people.map(face)), el("span", "", people.map((player) => player.name).join(", "))),
-    judge);
-}
-let shownReview;
-function renderReview(isNew) {
-  const { answers, pairs, empty } = state.review;
-  const key = JSON.stringify([state.step, state.review, state.players.map((p) => [p.id, p.name, p.avatar])]);
-  if (key === shownReview) return;
-  shownReview = key;
-  const focused = document.activeElement?.dataset?.key;
-  const names = empty.map((id) => playerOf(id)?.name).filter(Boolean);
-  const parts = pairs.map(({ id, a, b, up, down, mine }) => {
-    const vote = (value) => socket.emit("same", state.step, id, mine === value ? null : value);
-    return el("div", "pair", el("p", "", t.same(a, b)), el("div", "judge",
-      thumb(`yes${id}`, "", t.yes, up, mine === true, () => vote(true)),
-      thumb(`no${id}`, "", t.no, down, mine === false, () => vote(false))));
+  button.addEventListener("click", () => {
+    const { mine } = state.answers.find((answer) => answer.id === id);
+    socket.emit("vote", state.step, id, mine === value ? null : value);
   });
-  if (answers.length) {
-    parts.push(el("ul", "answers", ...answers.map(answerCard)));
-    if (names.length) parts.push(el("p", "small", `${t.empty} ${names.join(", ")}`));
-  } else parts.push(el("p", "nothing", t.nobody));
-  $("review").classList.toggle("fresh", isNew);
-  $("review").replaceChildren(...parts);
-  if (focused) $("review").querySelector(`[data-key="${focused}"]`)?.focus();
+  return { button, count };
+}
+function show({ button, count }, text, label, pressed) {
+  setText(count, text);
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-pressed", pressed);
+}
+function answerRow({ id, by, text, category }) {
+  const player = playerOf(by);
+  const word = el("span", "wrote", text);
+  const badge = el("b", "points");
+  const down = thumb(id, "down", DOWN, false);
+  const up = thumb(id, "up", UP, true);
+  down.button.disabled = up.button.disabled = by === state.you;
+  const search = el("a", "thumb", icon(SEARCH));
+  search.href = `https://www.google.com/search?${new URLSearchParams({ q: `${text} ${state.categories[category]}` })}`;
+  search.target = "_blank";
+  search.rel = "noopener noreferrer";
+  search.title = t.search(text);
+  search.setAttribute("aria-label", search.title);
+  const row = el("li", by === state.you ? "you" : "", face(player),
+    el("div", "said", el("span", "name", player.name), word),
+    el("div", "judge", badge, down.button, up.button, search));
+  cards.set(id, { row, badge, down, up });
+  return row;
+}
+function renderReview(isNew) {
+  const { answers, categories, players } = state;
+  const key = JSON.stringify([state.step, state.language, answers.map((a) => a.id), players.map((p) => [p.id, p.name, p.avatar])]);
+  if (key !== builtReview) {
+    builtReview = key;
+    cards.clear();
+    $("review").classList.toggle("fresh", isNew);
+    $("review").replaceChildren(...categories.map((name, category) => {
+      const here = answers.filter((answer) => answer.category === category);
+      const empty = players.filter(({ id }) => !here.some(({ by }) => by === id)).map((player) => player.name);
+      return el("section", "category paper", el("h2", "", name),
+        ...(here.length ? [el("ul", "", ...here.map(answerRow))] : []),
+        ...(empty.length ? [el("p", "empty", `${t.nothing}: ${empty.join(", ")}`)] : []));
+    }));
+  }
+  for (const { id, by, up, down, needed, mine, struck, points, bonus } of answers) {
+    const card = cards.get(id);
+    card.row.classList.toggle("struck", struck);
+    card.badge.className = `points p${points}`;
+    card.badge.title = struck ? t.struck : t.points(points) + (bonus ? ` + ${t.bonus(bonus)}` : "");
+    setText(card.badge, points + bonus);
+    card.up.button.disabled = by === state.you || (mine !== true && !state.likes);
+    show(card.down, `${down}/${needed}`, t.down(down, needed), mine === false);
+    show(card.up, up, t.up(up), mine === true);
+  }
 }
 
 // --- Standings ---
@@ -317,11 +311,12 @@ function renderButtons() {
     second.hidden = !writing() || (canStop && !ready);
     setText(second, ready ? t.more : t.enough);
   } else {
-    setText(first, ready ? t.waiting : t.ready);
+    const voting = state.phase === "review";
+    setText(first, ready ? t.waiting : voting ? t.voted : t.ready);
     first.disabled = ready;
     first.title = "";
     second.hidden = state.you !== state.host;
-    setText(second, t.next);
+    setText(second, voting ? t.close : t.next);
   }
 }
 $("first").addEventListener("click", () => {
@@ -337,11 +332,11 @@ $("second").addEventListener("click", () => {
 
 /** The small and the large line at the top. */
 function titles() {
-  const { phase, round, rounds, letter, stoppedBy, you, review, categories } = state;
-  if (phase === "review") return [t.category(review.category + 1, categories.length), categories[review.category]];
+  const { phase, round, rounds, letter, stoppedBy, you } = state;
   const stopper = playerOf(stoppedBy);
-  return [t.round(round, rounds),
+  return [t.round(round, rounds) + (phase === "review" ? ` · ${t.likes(state.likes)}` : ""),
     phase === "scores" ? t.standings
+    : phase === "review" ? t.vote
     : phase === "collect" ? t.timeUp
     : stopper ? (stoppedBy === you ? t.youStopped : t.stopped(stopper.name))
     : t.write(letter)];
@@ -350,7 +345,7 @@ function titles() {
 let total = 1;
 let shownSecond;
 function tick() {
-  if (!state) return;
+  if (!state || state.left === null) return;
   const left = Math.max(0, endsAt - performance.now());
   const second = Math.ceil(left / 1000);
   $("time").style.transform = `scaleX(${Math.min(1, left / total)})`;
@@ -376,7 +371,9 @@ socket.on("state", (next) => {
   const old = state;
   state = next;
   if (old?.language !== state.language) speak(state.language);
-  endsAt = performance.now() + state.left;
+  endsAt = performance.now() + (state.left ?? 0);
+  $("clock").hidden = $("time").hidden = state.left === null;
+  if (state.left === null) $("top").classList.remove("hurry");
   const { phase, step } = state;
   const isNew = old?.step !== step;
   // The bar is full at the beginning, and again when the time changes.

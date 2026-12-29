@@ -6,10 +6,9 @@ import { test, type TestContext } from "node:test";
 import { io } from "socket.io-client";
 import { attachGame } from "../src/module.ts";
 import type { Person } from "../src/rooms.ts";
-import Game, { similar, TIMING } from "../src/stadtlandfluss/game.ts";
+import Game, { TIMING } from "../src/stadtlandfluss/game.ts";
 import module from "../src/stadtlandfluss/index.ts";
-import { isKnown } from "../src/stadtlandfluss/known.ts";
-import { begins, CATEGORIES, forms, plausible } from "../src/stadtlandfluss/shared.ts";
+import { CATEGORIES, filled, forms } from "../src/stadtlandfluss/shared.ts";
 import { changeStadtLandFluss, checkStadtLandFluss, defaultStadtLandFluss, type StadtLandFlussSettings } from "../src/stadtlandfluss/settings.ts";
 
 const person = (name: string): Person => ({ id: name.toLowerCase(), name, avatar: [0, 0, 0, 0] });
@@ -34,7 +33,7 @@ function setup(t: TestContext, names: string[], change: Partial<StadtLandFlussSe
   const state = (id = "ann") => game.state(id);
   const write = (id: string, ...answers: string[]) => answers.forEach((text, i) => game.on(id, "write", [state().round, i, text]));
   const step = (id: string, event: string, ...args: unknown[]) => game.on(id, event, [state().step, ...args]);
-  const answer = (text: string) => state().review!.answers.find((a) => a.text === text)!;
+  const answer = (text: string) => state().answers!.find((a) => a.text === text)!;
   const scores = () => Object.fromEntries(state().players.map((p) => [p.id, p.score]));
   /** Through the draw, and with these sheets to the review. */
   const play = (sheets: Record<string, string[]>) => {
@@ -53,18 +52,7 @@ test("answers are compared without case, accents, articles and umlaut spelling",
   }
   assert.ok(!same("Poet", "Pot"));
   assert.deepEqual(forms("?!  "), ["", ""]);
-  assert.ok(begins("Äpfel", "A") && begins("The Hague", "H") && begins("The Hague", "T") && begins("„Berlin“", "B"));
-  assert.ok(!begins("Hamburg", "B") && !begins("", "B"));
-  assert.ok(plausible("Bo", "B") && !plausible("b", "B") && !plausible("B!", "B"));
-  assert.ok(similar("elefant", "elefnat") && similar("schmetterling", "schmeterlng"));
-  assert.ok(!similar("hund", "hunt") && !similar("berlin", "bremen"));
-});
-
-test("the server knows some answers", () => {
-  for (const [category, text] of [["country", "Österreich"], ["country", "austria"], ["city", "Muenchen"], ["river", "Rhein"], ["animal", "polar bear"], ["name", "Zoe"]] as const) {
-    assert.ok(isKnown(category, forms(text)), text);
-  }
-  assert.ok(!isKnown("city", forms("Bxyz")) && !isKnown("late", forms("Bus")) && !isKnown("own:City", forms("Berlin")));
+  assert.ok(filled("b") && filled("Hamburg") && !filled("") && !filled("?!"));
 });
 
 test("settings", () => {
@@ -107,19 +95,18 @@ test("nobody sees the letter early or the answers of others before the review", 
   write("ann", "Berlin", "Beaver");
   assert.ok(!/Berlin|Bea/.test(JSON.stringify(sent.filter((m) => m.id === "bob"))));
   pass(TIMING.collect);
-  assert.equal(state("bob").review!.answers[0]!.text, "Berlin");
-  assert.ok(!/Beaver/.test(JSON.stringify(sent.filter((m) => m.id === "bob"))), "the next categories are still secret");
+  assert.equal(state("bob").answers!.map((a) => a.text).join(), "Berlin,Beaver", "all categories at once");
 });
 
 test("only a full sheet stops the clock, and the others get a few seconds", (t) => {
   const { game, pass, state, write } = setup(t, ["Ann", "Bob", "Cat"], { grace: 10 });
   pass(TIMING.draw);
-  write("ann", "Berlin", "Bear", "Hamburg");
+  write("ann", "Berlin", "Bear", " ?");
   game.on("ann", "stop", [1]);
   assert.equal(state().stoppedBy, null);
-  write("ann", "Berlin", "Bear", "Blue");
+  write("ann", "Berlin", "Bear", "Red");
   game.on("ann", "stop", [1]);
-  assert.equal(state().stoppedBy, "ann");
+  assert.equal(state().stoppedBy, "ann", "the letter is up to the players");
   assert.equal(state().left, 10_000);
   write("ann", "Bonn");
   assert.equal(state().mine![0], "Berlin", "handed in");
@@ -143,7 +130,7 @@ test("without extra time the stop ends it at once, and so does everyone being do
   game.on("ann", "stop", [1]);
   assert.equal(state().phase, "collect");
   pass(TIMING.collect);
-  for (let i = 0; i < 3; i++) game.on("ann", "next", [state().step]);
+  game.on("ann", "next", [state().step]);
   assert.equal(state().phase, "scores");
   game.on("ann", "next", [state().step]);
   pass(TIMING.draw);
@@ -156,74 +143,92 @@ test("without extra time the stop ends it at once, and so does everyone being do
   assert.equal(state().phase, "collect");
 });
 
-test("points: 20 alone, 10 unique, 5 shared, 0 for wrong letters", (t) => {
+test("points: 20 alone, 10 unique, 5 shared, and nothing is checked", (t) => {
   const { step, scores, play, answer, state, wins, over, pass } = setup(t, ["Ann", "Bob", "Cat"]);
-  play({ ann: ["Köln", "the bear", "Blue"], bob: ["Berlin", "BEAR"], cat: ["", "Bee", "blau"] });
-  assert.equal(answer("Köln").wrong, true);
-  assert.equal(answer("Berlin").points, 20);
-  assert.equal(answer("Berlin").known, true);
-  assert.deepEqual(state().review!.empty, ["cat"]);
-  step("bob", "next");
-  assert.equal(state().review!.category, 0, "only the host");
-  step("ann", "next");
-  assert.deepEqual(scores(), { ann: 0, bob: 20, cat: 0 });
-  assert.deepEqual(answer("the bear").by, ["ann", "bob"]);
+  play({ ann: ["Köln", "the bear", "Blue"], bob: ["", "BEAR"], cat: ["", "Bee"] });
+  assert.equal(answer("Köln").points, 20, "a wrong letter counts until it is voted out");
   assert.equal(answer("the bear").points, 5);
+  assert.equal(answer("BEAR").points, 5);
   assert.equal(answer("Bee").points, 10);
+  step("bob", "next");
+  assert.equal(state().phase, "review", "only the host");
   for (const id of ["ann", "bob", "cat"]) step(id, "ready");
-  assert.equal(state().review!.category, 2);
-  pass(60_000);
-  assert.deepEqual(scores(), { ann: 15, bob: 25, cat: 20 });
-  assert.deepEqual(wins, ["bob"]);
+  assert.deepEqual(scores(), { ann: 45, bob: 5, cat: 10 });
+  assert.deepEqual(wins, ["ann"]);
+  pass(TIMING.end);
   assert.equal(over(), 1);
 });
 
-test("a doubt needs a majority against the author", (t) => {
-  const { step, answer, play, state, pass } = setup(t, ["Ann", "Bob", "Cat", "Dan"]);
-  play({ ann: ["Bxyz"], bob: ["Berlin"] });
-  const id = answer("Bxyz").id;
+test("the vote has no time limit", (t) => {
+  const { step, play, state, pass } = setup(t, ["Ann", "Bob"], { rounds: 2 });
+  play({ ann: ["Berlin"] });
+  assert.equal(state().left, null);
+  pass(3_600_000);
+  assert.equal(state().phase, "review");
+  step("ann", "ready");
+  assert.equal(state().phase, "review");
   step("bob", "ready");
-  pass(8000);
-  step("cat", "vote", id, true);
-  assert.equal(answer("Bxyz").doubted, false);
-  step("cat", "vote", id, false);
-  assert.equal(state().left, TIMING.doubt, "time to vote");
-  assert.equal(state().players[1]!.ready, false);
-  assert.deepEqual([answer("Bxyz").up, answer("Bxyz").down, answer("Bxyz").struck], [1, 1, false]);
-  assert.equal(answer("Berlin").points, 10);
-  step("dan", "vote", id, false);
-  assert.equal(answer("Bxyz").struck, true);
-  assert.equal(answer("Berlin").points, 20);
-  step("bob", "vote", id, true);
-  assert.equal(answer("Bxyz").struck, false);
-  step("ann", "vote", id, false);
-  assert.equal(answer("Bxyz").struck, true, "the author can give in");
-  for (const voter of ["ann", "cat", "dan"]) step(voter, "vote", id, null);
-  assert.equal(answer("Bxyz").doubted, false);
-  pass(3000);
-  const { left } = state();
-  step("cat", "vote", id, false);
-  assert.equal(state().left, left, "no endless time by doubting again");
-  const old = state().step;
-  step("ann", "next");
-  assert.equal(state().step, old + 1);
+  assert.equal(state().phase, "scores");
 });
 
-test("typos are suggested as the same answer", (t) => {
-  const { step, answer, play, state, scores } = setup(t, ["Ann", "Bob", "Cat"]);
-  play({ ann: ["Brookyln"], bob: ["Brooklyn"], cat: ["Berlin"] });
-  const [pair] = state().review!.pairs;
-  assert.ok(pair);
-  assert.equal(pair.same, false);
-  assert.equal(answer("Brooklyn").points, 10);
-  step("cat", "same", pair.id, true);
-  assert.equal(state("cat").review!.pairs[0]!.mine, true);
-  assert.equal(answer("Brooklyn").points, 5);
-  step("ann", "same", pair.id, false);
-  assert.equal(answer("Brooklyn").points, 10);
-  step("bob", "same", pair.id, true);
+test("more than half of the others strike an answer", (t) => {
+  const { game, step, answer, play, scores, pass } = setup(t, ["Ann", "Bob", "Cat", "Dan", "Eve"]);
+  play({ ann: ["Bxyz"], bob: ["Berlin"], cat: ["berlin"] });
+  const { id } = answer("Bxyz");
+  assert.equal(answer("Bxyz").needed, 3);
+  step("ann", "vote", id, false);
+  assert.equal(answer("Bxyz").down, 0, "not on your own answer");
+  step("bob", "vote", id, false);
+  step("bob", "vote", id, false);
+  step("cat", "vote", id, false);
+  step("dan", "vote", id, true);
+  assert.deepEqual([answer("Bxyz").down, answer("Bxyz").up, answer("Bxyz").struck], [2, 1, false]);
+  step("dan", "vote", id, false);
+  assert.deepEqual([answer("Bxyz").down, answer("Bxyz").up, answer("Bxyz").struck, answer("Bxyz").points], [3, 0, true, 0]);
+  step("dan", "vote", id, null);
+  assert.equal(answer("Bxyz").struck, false, "a vote can be taken back");
+  game.setOnline("eve", false);
+  game.setOnline("dan", false);
+  pass(TIMING.away);
+  assert.equal(answer("Bxyz").needed, 2, "whoever is gone does not count");
+  assert.equal(answer("Bxyz").struck, true);
+  for (const voter of ["ann", "bob"]) step(voter, "vote", answer("berlin").id, false);
+  assert.equal(answer("Berlin").points, 20, "the only one left");
   step("ann", "next");
-  assert.deepEqual(scores(), { ann: 5, bob: 5, cat: 10 });
+  assert.deepEqual(scores(), { ann: 0, bob: 20, cat: 0, dan: 0, eve: 0 });
+});
+
+test("thumbs up give bonus points, but only a few", (t) => {
+  const { step, answer, play, scores, state } = setup(t, ["Ann", "Bob", "Cat"]);
+  play({ ann: ["Berlin", "Bear", "Blue"], bob: ["Bonn", "Bee"] });
+  assert.equal(state("cat").likes, 3);
+  for (const text of ["Berlin", "Bear", "Blue", "Bonn"]) step("cat", "vote", answer(text).id, true);
+  assert.equal(state("cat").likes, 0);
+  assert.equal(answer("Bonn").up, 0, "none left");
+  step("cat", "vote", answer("Berlin").id, true);
+  assert.deepEqual([answer("Berlin").up, answer("Berlin").points, answer("Berlin").bonus], [1, 10, 5]);
+  step("cat", "vote", answer("Blue").id, null);
+  step("cat", "vote", answer("Bonn").id, true);
+  assert.equal(answer("Bonn").bonus, 5, "one taken back can be given again");
+  step("bob", "vote", answer("Bear").id, false);
+  step("cat", "vote", answer("Bear").id, false);
+  assert.equal(state("cat").likes, 1);
+  step("ann", "vote", answer("Bee").id, true);
+  step("ann", "next");
+  assert.deepEqual(scores(), { ann: 35, bob: 40, cat: 0 });
+});
+
+test("struck answers get no bonus", (t) => {
+  const { step, answer, play, scores } = setup(t, ["Ann", "Bob", "Cat", "Dan"]);
+  play({ ann: ["Berlin"] });
+  const { id } = answer("Berlin");
+  step("bob", "vote", id, true);
+  assert.equal(answer("Berlin").bonus, 5);
+  step("cat", "vote", id, false);
+  step("dan", "vote", id, false);
+  assert.deepEqual([answer("Berlin").struck, answer("Berlin").bonus], [true, 0]);
+  step("ann", "next");
+  assert.equal(scores().ann, 0);
 });
 
 test("letters do not repeat until all were drawn", (t) => {
@@ -233,7 +238,7 @@ test("letters do not repeat until all were drawn", (t) => {
     pass(TIMING.draw);
     drawn.push(state().letter);
     pass(120_000 + TIMING.collect);
-    for (let j = 0; j < 4 && state().phase !== "end"; j++) step("ann", "next");
+    for (let j = 0; j < 2 && state().phase !== "end"; j++) step("ann", "next");
   }
   assert.equal(new Set(drawn.slice(0, 4)).size, 4);
   assert.equal(new Set(drawn.slice(4, 8)).size, 4);
@@ -252,9 +257,9 @@ test("people come, go, lose their connection and return", (t) => {
   assert.equal(state().phase, "write", "a reload is waited for");
   pass(TIMING.away + TIMING.collect);
   assert.equal(state().phase, "review", "but not for long");
-  assert.equal(state().review!.answers.length, 3);
+  assert.equal(state().answers!.length, 3);
   game.leave("dan");
-  assert.equal(state().review!.answers.length, 2);
+  assert.equal(state().answers!.length, 2);
   step("ann", "next");
   assert.deepEqual(scores(), { ann: 0, bob: 10, cat: 10 });
   game.leave("bob");
@@ -262,7 +267,7 @@ test("people come, go, lose their connection and return", (t) => {
   assert.equal(scores().bob, 10, "the score is kept");
   game.setHost("bob");
   step("bob", "next");
-  assert.equal(state().review!.category, 2);
+  assert.equal(state().phase, "draw");
   game.leave("ann");
   game.leave("bob");
   assert.equal(game.state("cat").phase, "end");

@@ -18,7 +18,6 @@ const module: GameModule<StadtLandFlussSettings> = {
     stop: z.tuple([count]),
     done: z.tuple([count, z.boolean()]),
     vote: z.tuple([count, count, vote]),
-    same: z.tuple([count, count, vote]),
     ready: z.tuple([count]),
     next: z.tuple([count]),
   },

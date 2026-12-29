@@ -1,10 +1,9 @@
 import { randomInt } from "node:crypto";
 import type { Deps, Playing } from "../module.ts";
 import type { Person } from "../rooms.ts";
-import { isKnown } from "./known.ts";
-import type { Answer, Pair, Phase, State, Votes } from "./protocol.ts";
+import type { Answer, Phase, State } from "./protocol.ts";
 import type { StadtLandFlussSettings } from "./settings.ts";
-import { begins, forms, nameOf, plausible } from "./shared.ts";
+import { filled, forms, nameOf } from "./shared.ts";
 
 /** All times in milliseconds. */
 export const TIMING = {
@@ -13,14 +12,6 @@ export const TIMING = {
   second: 1000,
   /** After the time is up, for pages to send what was typed last. */
   collect: 700,
-  /** A category in the review: at least, for each answer, and at most. */
-  review: 8000,
-  answer: 3000,
-  longest: 45_000,
-  /** A category without answers. */
-  nothing: 4000,
-  /** What is left at least when a new doubt comes up. */
-  doubt: 12_000,
   scores: 12_000,
   end: 12_000,
   /** How long everyone waits for someone who is offline. */
@@ -29,6 +20,8 @@ export const TIMING = {
 export type Timing = typeof TIMING;
 
 const POINTS = { only: 20, unique: 10, shared: 5 };
+/** For each thumbs up, unless the answer is struck. */
+export const BONUS = 5;
 export const MAX_TEXT = 60;
 
 type Player = Person & {
@@ -41,33 +34,10 @@ type Player = Person & {
   answers: string[];
   ready: boolean;
 };
-type Ballot = Map<string, boolean>;
-type Entry = {
-  id: number; text: string; by: string[]; wrong: boolean; known: boolean; votes: Ballot;
-  /** It was doubted before, so another doubt does not give more time. */
-  asked: boolean;
-};
-type Likeness = { id: number; a: Entry; b: Entry; votes: Ballot };
+/** What one person wrote in one category. In `votes`, false is a vote to strike it and true is a thumbs up. */
+type Entry = { id: number; category: number; by: string; text: string; votes: Map<string, boolean> };
 
-/** Whether two words differ only by a typo: one letter, or two in long words. Swapped neighbours count as one. */
-export function similar(a: string, b: string): boolean {
-  const length = Math.min(a.length, b.length);
-  if (length < 5) return false;
-  const rows = [Array.from({ length: b.length + 1 }, (_, i) => i)];
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++) {
-      let cost = Math.min(rows[i - 1]![j]! + 1, row[j - 1]! + 1, rows[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cost = Math.min(cost, rows[i - 2]![j - 2]! + 1);
-      row.push(cost);
-    }
-    rows.push(row);
-  }
-  return rows[a.length]![b.length]! <= (length < 9 ? 1 : 2);
-}
-
-const count = (votes: Ballot, value: boolean) => [...votes.values()].filter((vote) => vote === value).length;
-const agreed = (votes: Ballot) => count(votes, true) > count(votes, false);
+const count = (votes: Entry["votes"], value: boolean) => [...votes.values()].filter((vote) => vote === value).length;
 
 export default class Game implements Playing {
   readonly #deps: Deps<StadtLandFlussSettings>;
@@ -81,17 +51,16 @@ export default class Game implements Playing {
   #phase: Phase = "draw";
   #step = 0;
   #timer: NodeJS.Timeout | undefined;
-  #endsAt = 0;
+  /** null: the phase only ends when the players want it to. */
+  #endsAt: number | null = 0;
   #next: () => void = () => {};
   #closed = false;
   #round = 0;
   #letter = "";
   #used = "";
   #stoppedBy: string | null = null;
-  /** The category under review. */
-  #category = 0;
+  /** All answers of this round, for the review. */
   #entries: Entry[] = [];
-  #pairs: Likeness[] = [];
   #winners: string[] = [];
 
   constructor(deps: Deps<StadtLandFlussSettings>, timing: Timing) {
@@ -126,7 +95,7 @@ export default class Game implements Playing {
     if (this.#closed) return;
     player.timer = setTimeout(() => {
       player.away = true;
-      this.#proceed();
+      if (!this.#proceed()) this.#update();
     }, this.#timing.away);
   }
 
@@ -143,13 +112,8 @@ export default class Game implements Playing {
     clearTimeout(player.timer);
     this.#scores.set(id, player.score);
     this.#players = this.#players.filter((other) => other !== player);
-    for (const entry of this.#entries) {
-      entry.by = entry.by.filter((other) => other !== id);
-      entry.votes.delete(id);
-    }
-    this.#entries = this.#entries.filter((entry) => entry.by.length);
-    this.#pairs = this.#pairs.filter(({ a, b }) => a.by.length && b.by.length);
-    for (const { votes } of this.#pairs) votes.delete(id);
+    this.#entries = this.#entries.filter((entry) => entry.by !== id);
+    for (const { votes } of this.#entries) votes.delete(id);
     if (this.#stoppedBy === id) this.#stoppedBy = null;
     if (this.#phase === "end") this.#winners = this.#winners.filter((winner) => winner !== id);
     else if (this.#players.length < 2) this.#finish();
@@ -182,17 +146,17 @@ export default class Game implements Playing {
 
   #blank = () => this.#categories.map(() => "");
 
-  #enter(phase: Phase, ms: number, next: () => void): void {
+  #enter(phase: Phase, ms: number | null, next: () => void): void {
     this.#phase = phase;
     this.#step += 1;
     this.#next = next;
     this.#wait(ms);
     this.#update();
   }
-  #wait(ms: number): void {
+  #wait(ms: number | null): void {
     clearTimeout(this.#timer);
-    if (this.#closed) return;
-    this.#endsAt = Date.now() + ms;
+    this.#endsAt = ms === null ? null : Date.now() + ms;
+    if (this.#closed || ms === null) return;
     this.#timer = setTimeout(() => this.#next(), ms);
   }
 
@@ -219,7 +183,6 @@ export default class Game implements Playing {
     this.#round += 1;
     this.#stoppedBy = null;
     this.#entries = [];
-    this.#pairs = [];
     this.#unready();
     for (const player of this.#players) {
       player.gain = 0;
@@ -233,47 +196,27 @@ export default class Game implements Playing {
   }
 
   #collect(): void {
-    this.#enter("collect", this.#timing.collect, () => this.#review(0));
+    this.#enter("collect", this.#timing.collect, () => this.#review());
   }
 
-  #review(category: number): void {
-    this.#category = category;
+  /** All answers at once, and as much time as everyone wants. */
+  #review(): void {
     this.#unready();
-    this.#entries = [];
-    for (const { id, answers } of this.#players) {
-      const text = answers[category]!;
-      const spelled = forms(text);
-      if (!spelled[0]) continue;
-      const entry = this.#entries.find((other) => forms(other.text).some((form) => spelled.includes(form)));
-      const known = isKnown(this.#deps.settings.categories[category]!, spelled);
-      // "The Hague" and "Hague" are the same, so together they count if one of them does.
-      const wrong = !begins(text, this.#letter);
-      if (entry) {
-        entry.by.push(id);
-        entry.known ||= known;
-        if (entry.wrong && !wrong) Object.assign(entry, { text, wrong });
-      } else this.#entries.push({ id: this.#entries.length, text, by: [id], wrong, known, votes: new Map(), asked: false });
-    }
-    this.#pairs = this.#entries.flatMap((a, i) => this.#entries.slice(i + 1).flatMap((b) =>
-      // Two known answers are really different ones, like Maria and Marie.
-      a.wrong || b.wrong || (a.known && b.known) || !similar(forms(a.text)[0]!, forms(b.text)[0]!) ? [] : [{ a, b }]))
-      .map((pair, id) => ({ ...pair, id, votes: new Map() }));
-    const { nothing, review, answer, longest } = this.#timing;
-    const ms = this.#entries.length ? Math.min(longest, review + answer * this.#entries.length) : nothing;
-    this.#enter("review", ms, () => this.#count());
+    this.#entries = this.#categories.flatMap((_, category) => this.#players
+      .filter(({ answers }) => filled(answers[category]!))
+      .map(({ id, answers }) => ({ category, by: id, text: answers[category]!, votes: new Map() })))
+      .map((entry, id) => ({ ...entry, id }));
+    this.#enter("review", null, () => this.#count());
   }
 
-  /** Gives the points for this category and goes on. */
+  /** Gives the points for this round and goes on. */
   #count(): void {
-    const { points } = this.#results();
-    for (const entry of this.#entries) {
-      for (const id of entry.by) {
-        const player = this.#player(id)!;
-        player.gain += points.get(entry)!;
-        player.score += points.get(entry)!;
-      }
+    for (const [entry, points] of this.#points()) {
+      const player = this.#player(entry.by)!;
+      const sum = points + this.#bonus(entry);
+      player.gain += sum;
+      player.score += sum;
     }
-    if (this.#category + 1 < this.#categories.length) return this.#review(this.#category + 1);
     if (this.#round === this.#deps.settings.rounds) return this.#finish();
     this.#unready();
     this.#enter("scores", this.#timing.scores, () => this.#draw());
@@ -288,33 +231,40 @@ export default class Game implements Playing {
 
   // --- What counts ---
 
-  /** Whoever wrote an answer stands by it, unless they vote against it. */
-  #tally({ by, votes }: Entry): { up: number; down: number } {
-    return { up: count(votes, true) + by.filter((id) => !votes.has(id)).length, down: count(votes, false) };
+  /** How many votes strike an answer: more than half of the others. */
+  #needed({ by, votes }: Entry): number {
+    const others = this.#players.filter(({ id, away }) => id !== by && (!away || votes.has(id)));
+    return Math.floor(others.length / 2) + 1;
   }
 
-  #results(): { struck: Set<Entry>; points: Map<Entry, number> } {
-    const struck = new Set(this.#entries.filter((entry) => {
-      const { up, down } = this.#tally(entry);
-      return entry.wrong || down > up;
-    }));
-    // Answers that were voted to be the same are in one group.
-    const groups = this.#entries.filter((entry) => !struck.has(entry)).map((entry) => new Set([entry]));
-    for (const { a, b, votes } of this.#pairs) {
-      if (!agreed(votes)) continue;
-      const one = groups.find((group) => group.has(a));
-      const other = groups.find((group) => group.has(b));
-      if (!one || !other || one === other) continue;
-      for (const entry of other) one.add(entry);
-      groups.splice(groups.indexOf(other), 1);
-    }
+  #struck = (entry: Entry) => count(entry.votes, false) >= this.#needed(entry);
+
+  #bonus = (entry: Entry) => (this.#struck(entry) ? 0 : BONUS * count(entry.votes, true));
+
+  /** Everyone has as many thumbs up in a round as there are categories. */
+  #likesLeft = (id: string) => this.#categories.length - this.#entries.filter(({ votes }) => votes.get(id) === true).length;
+
+  /** What the answers are worth without their bonus. */
+  #points(): Map<Entry, number> {
     const points = new Map(this.#entries.map((entry) => [entry, 0]));
-    for (const group of groups) {
-      const people = [...group].reduce((sum, entry) => sum + entry.by.length, 0);
-      const value = people > 1 ? POINTS.shared : groups.length > 1 ? POINTS.unique : POINTS.only;
-      for (const entry of group) points.set(entry, value);
+    for (const category of this.#categories.keys()) {
+      // The same answers are in one group.
+      const groups: { spelled: string[]; entries: Entry[] }[] = [];
+      for (const entry of this.#entries) {
+        if (entry.category !== category || this.#struck(entry)) continue;
+        const spelled = forms(entry.text);
+        const group = groups.find((other) => other.spelled.some((form) => spelled.includes(form)));
+        if (group) {
+          group.spelled.push(...spelled);
+          group.entries.push(entry);
+        } else groups.push({ spelled, entries: [entry] });
+      }
+      for (const { entries } of groups) {
+        const value = entries.length > 1 ? POINTS.shared : groups.length > 1 ? POINTS.unique : POINTS.only;
+        for (const entry of entries) points.set(entry, value);
+      }
     }
-    return { struck, points };
+    return points;
   }
 
   // --- What players do ---
@@ -335,16 +285,10 @@ export default class Game implements Playing {
       if (this.#phase !== "review" && this.#phase !== "scores") return;
       player.ready = true;
       if (!this.#proceed()) this.#update();
-    } else if (this.#phase === "review") {
-      if (event === "vote") this.#vote(id, rest[0], rest[1]);
-      else if (event === "same") {
-        const pair = this.#pairs.find((other) => other.id === rest[0]);
-        if (pair) this.#cast(pair.votes, id, rest[1]);
-      }
-    }
+    } else if (event === "vote" && this.#phase === "review") this.#vote(id, rest[0], rest[1]);
   }
 
-  #filled = (player: Player) => player.answers.filter((text) => forms(text)[0]).length;
+  #filled = (player: Player) => player.answers.filter(filled).length;
 
   #write(player: Player, round: number, field: number, input: string): void {
     if ((this.#phase !== "write" && this.#phase !== "collect") || round !== this.#round) return;
@@ -356,18 +300,18 @@ export default class Game implements Playing {
       player.ready = false;
       return this.#update();
     }
-    const filled = this.#filled(player);
-    if (filled !== before) for (const { id } of this.#players) this.#deps.send(id, "filled", { id: player.id, filled });
+    const now = this.#filled(player);
+    if (now !== before) for (const { id } of this.#players) this.#deps.send(id, "filled", { id: player.id, filled: now });
   }
 
   #stop(player: Player): void {
-    if (player.id === this.#stoppedBy || !player.answers.every((text) => plausible(text, this.#letter))) return;
+    if (player.id === this.#stoppedBy || !player.answers.every(filled)) return;
     player.ready = true;
     if (this.#stoppedBy === null) {
       this.#stoppedBy = player.id;
       const grace = this.#deps.settings.grace * this.#timing.second;
       if (!grace) return this.#collect();
-      this.#wait(Math.min(grace, this.#endsAt - Date.now()));
+      this.#wait(Math.min(grace, this.#endsAt! - Date.now()));
     }
     if (!this.#proceed()) this.#update();
   }
@@ -380,24 +324,10 @@ export default class Game implements Playing {
 
   #vote(id: string, answer: number, value: boolean | null): void {
     const entry = this.#entries.find((other) => other.id === answer);
-    if (!entry || entry.wrong) return;
-    const doubted = () => count(entry.votes, false) > 0;
-    // Thumbs up are only needed against a doubt.
-    if (!doubted() && value !== false) return;
-    if (!entry.asked) {
-      entry.asked = true;
-      // Everyone should get to vote on it.
-      this.#unready();
-      if (this.#endsAt - Date.now() < this.#timing.doubt) this.#wait(this.#timing.doubt);
-    }
+    if (!entry || entry.by === id) return;
+    if (value && !entry.votes.get(id) && this.#likesLeft(id) < 1) return;
     if (value === null) entry.votes.delete(id);
     else entry.votes.set(id, value);
-    this.#update();
-  }
-
-  #cast(votes: Ballot, id: string, value: boolean | null): void {
-    if (value === null) votes.delete(id);
-    else votes.set(id, value);
     this.#update();
   }
 
@@ -413,7 +343,7 @@ export default class Game implements Playing {
     const mine = this.#player(you)?.answers;
     return {
       you, host: this.#host, language: this.#deps.language,
-      phase: this.#phase, step: this.#step, left: Math.max(0, this.#endsAt - Date.now()),
+      phase: this.#phase, step: this.#step, left: this.#endsAt === null ? null : Math.max(0, this.#endsAt - Date.now()),
       round: this.#round, rounds: this.#deps.settings.rounds,
       letter: this.#letter, letters: this.#deps.settings.letters, used: this.#used,
       categories: this.#categories,
@@ -423,23 +353,17 @@ export default class Game implements Playing {
       })),
       stoppedBy: this.#stoppedBy,
       ...(writing && mine && { mine }),
-      ...(this.#phase === "review" && { review: this.#reviewFor(you) }),
+      ...(this.#phase === "review" && { answers: this.#answersFor(you), likes: this.#likesLeft(you) }),
       ...(this.#phase === "end" && { winners: this.#winners }),
     };
   }
 
-  #reviewFor(you: string): NonNullable<State["review"]> {
-    const { struck, points } = this.#results();
-    const mine = (votes: Ballot) => votes.get(you) ?? null;
-    const answers = this.#entries.map((entry): Answer => ({
-      id: entry.id, text: entry.text, by: entry.by, wrong: entry.wrong, known: entry.known,
-      ...this.#tally(entry), mine: mine(entry.votes),
-      doubted: count(entry.votes, false) > 0, struck: struck.has(entry), points: points.get(entry)!,
+  #answersFor(you: string): Answer[] {
+    const points = this.#points();
+    return this.#entries.map((entry) => ({
+      id: entry.id, category: entry.category, by: entry.by, text: entry.text,
+      up: count(entry.votes, true), down: count(entry.votes, false), needed: this.#needed(entry),
+      mine: entry.votes.get(you) ?? null, struck: this.#struck(entry), points: points.get(entry)!, bonus: this.#bonus(entry),
     }));
-    const pairs = this.#pairs.map(({ id, a, b, votes }): Pair & Votes => ({
-      id, a: a.text, b: b.text, up: count(votes, true), down: count(votes, false), mine: mine(votes), same: agreed(votes),
-    }));
-    const wrote = new Set(this.#entries.flatMap((entry) => entry.by));
-    return { category: this.#category, answers, pairs, empty: this.#players.map(({ id }) => id).filter((id) => !wrote.has(id)) };
   }
 }

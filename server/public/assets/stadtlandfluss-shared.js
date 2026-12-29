@@ -72,8 +72,5 @@ export function forms(text) {
   const word = tidy(text).replace(ARTICLE, "");
   return [plain(word), plain(word.replace(/[äöü]/g, (c) => UMLAUTS[c]))];
 }
-/** With or without its article, "The Hague" is fine for both T and H. */
-export const begins = (text, letter) =>
-  [plain(tidy(text)), forms(text)[0]].some((word) => word[0] === letter.toLowerCase());
-/** Good enough to press Stop with. */
-export const plausible = (text, letter) => begins(text, letter) && plain(text).length > 1;
+/** Whether there is an answer at all. If it fits the letter is up to the players. */
+export const filled = (text) => forms(text)[0] !== "";

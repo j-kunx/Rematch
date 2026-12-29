@@ -4,12 +4,12 @@ import type { Avatar } from "../session.ts";
 // What the server and server/public/assets/stadtlandfluss-game.js say to each other.
 // Client to server, while writing:
 //   write(round, field, text) an unfinished answer, stop(round) everything is filled in, done(round, on) nothing more comes to mind
-// In the review, with `step` from the state, so that late clicks do not count for the next category:
-//   vote(step, answer, up | down | null) as true, false or null, same(step, pair, yes | no | null), ready(step), next(step) by the host
+// Later, with `step` from the state, so that late clicks do not count for the next phase:
+//   vote(step, answer, thumbs up | strike it | null) as true, false or null, ready(step), next(step) by the host
 
 /**
  * draw: a letter is drawn. write: everyone fills in their sheet. collect: time is up, pages hand in what is not sent yet.
- * review: the answers to one category. scores: after a round. end: the podium.
+ * review: all answers of the round, until everyone is ready. scores: after a round. end: the podium.
  */
 export type Phase = "draw" | "write" | "collect" | "review" | "scores" | "end";
 
@@ -26,25 +26,24 @@ export type PlayerView = {
   wins: number;
 };
 
-/** Votes, and what this person voted. */
-export type Votes = { up: number; down: number; mine: boolean | null };
-
-/** The same answer by one or more people. */
-export type Answer = Votes & {
+/** What one person wrote in one category. Nothing is checked, only the others can strike it. */
+export type Answer = {
   id: number;
+  category: number;
+  by: string;
   text: string;
-  by: string[];
-  /** Begins with another letter, so it never counts. */
-  wrong: boolean;
-  /** The server knows it. It says nothing about answers it does not know. */
-  known: boolean;
-  /** Someone doubts it. */
-  doubted: boolean;
+  /** Thumbs up give a bonus. */
+  up: number;
+  down: number;
+  /** So many thumbs down strike it. */
+  needed: number;
+  /** What you voted. */
+  mine: boolean | null;
   struck: boolean;
+  /** Without the bonus. */
   points: number;
+  bonus: number;
 };
-/** Two answers that look like the same with a typo. They are, if more people say yes than no. */
-export type Pair = Votes & { id: number; a: string; b: string; same: boolean };
 
 /** "state" event, made for each player. */
 export type State = {
@@ -52,10 +51,10 @@ export type State = {
   host: string;
   language: Language;
   phase: Phase;
-  /** Counts every change of phase or category. */
+  /** Counts every change of phase. */
   step: number;
-  /** Milliseconds until the phase ends by itself. */
-  left: number;
+  /** Milliseconds until the phase ends by itself. null: it does not. */
+  left: number | null;
   round: number;
   rounds: number;
   /** Empty while it is drawn. */
@@ -69,7 +68,10 @@ export type State = {
   stoppedBy: string | null;
   /** write and collect: your own answers as the server has them. */
   mine?: string[];
-  review?: { category: number; answers: Answer[]; pairs: Pair[]; empty: string[] };
+  /** review */
+  answers?: Answer[];
+  /** review: how many thumbs up you have left. */
+  likes?: number;
   /** end */
   winners?: string[];
 };
