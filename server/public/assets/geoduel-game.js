@@ -26,6 +26,18 @@ const ICONS = {
 for (const id of ["home", "undo", "checkpoint", "larger", "smaller", "stay"]) $(id).append(icon(ICONS[id]));
 $("compass").append(drawing("0 0 40 40", '<path d="M20 3 27 20H13z" fill="#ff7059"/><path d="M20 37 13 20h14z" fill="#f6f6f4"/>'));
 
+// The strip at the top runs past a full turn on both sides, so that it never shows an end.
+for (let degrees = -90; degrees <= 450; degrees += 15) {
+  const name = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][((degrees + 360) % 360) / 45];
+  const mark = el("span", name === "N" ? "north" : name?.length === 1 ? "main" : "", name ?? "");
+  mark.style.setProperty("--at", degrees);
+  $("bearing").firstChild.append(mark);
+}
+function showHeading(heading) {
+  $("compass").firstChild.style.transform = `rotate(${-heading}deg)`;
+  $("bearing").firstChild.style.setProperty("--heading", ((heading % 360) + 360) % 360);
+}
+
 const number = (n) => Math.round(n).toLocaleString("en");
 const far = (km) => (km < 1 ? `${number(km * 1000)} m` : km < 10 ? `${km.toFixed(1)} km` : `${number(km)} km`);
 const times = (multiplier) => `×${multiplier}`;
@@ -79,15 +91,14 @@ function showPlace({ pano, heading }, movement) {
   goingBack = false;
   const moving = movement === "moving";
   const options = { pano, pov: { heading, pitch: 0 }, zoom: 0, linksControl: moving, clickToGo: moving, scrollwheel: movement !== "frozen" };
+  showHeading(heading);
   $("shield").hidden = movement !== "frozen";
   for (const button of document.querySelectorAll(".moves")) button.hidden = !moving;
   if (panorama) return panorama.setOptions(options);
   panorama = new google.maps.StreetViewPanorama($("street"), {
     ...options, disableDefaultUI: true, addressControl: false, showRoadLabels: false, motionTracking: false, motionTrackingControl: false,
   });
-  panorama.addListener("pov_changed", () => {
-    $("compass").firstChild.style.transform = `rotate(${-panorama.getPov().heading}deg)`;
-  });
+  panorama.addListener("pov_changed", () => showHeading(panorama.getPov().heading));
   let last = pano;
   panorama.addListener("pano_changed", () => {
     const now = panorama.getPano();

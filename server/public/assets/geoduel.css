@@ -127,6 +127,57 @@
   justify-items: center;
   gap: 0.4rem;
 }
+/* The compass strip. The notch in the middle is where you look. */
+#bearing {
+  --degree: 0.14rem;
+  position: relative;
+  width: 18rem;
+  height: 2.3rem;
+  border-radius: 9px;
+  background: var(--page);
+  overflow: hidden;
+}
+#bearing::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  border: 0.35rem solid transparent;
+  border-top-color: #ffd04d;
+  border-bottom: 0;
+  transform: translateX(-50%);
+}
+#bearing div {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  transform: translateX(calc(var(--heading, 0) * -1 * var(--degree)));
+}
+#bearing span {
+  position: absolute;
+  bottom: 0.3rem;
+  left: calc(var(--at) * var(--degree));
+  color: var(--soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+  transform: translateX(-50%);
+}
+#bearing span:empty {
+  bottom: 0.75rem;
+  width: 2px;
+  height: 0.6rem;
+  background: var(--soft);
+  opacity: 0.5;
+}
+#bearing .main,
+#bearing .north {
+  color: var(--ink);
+  font-size: 1.15rem;
+}
+#bearing .north {
+  color: #ff7059;
+}
+
 #round,
 #clock {
   padding: 0.3rem 0.9rem;
@@ -247,6 +298,7 @@
   border-radius: 0;
   opacity: 1;
 }
+.revealed #bearing,
 .revealed #tools,
 .revealed #open,
 .revealed #lock,
@@ -483,6 +535,17 @@
   }
   .under li {
     width: 1.9rem;
+  }
+  /* No room between the health bars, so it sits between the tools and the map button. */
+  #bearing {
+    position: fixed;
+    bottom: 1.9rem;
+    left: 50%;
+    width: min(18rem, 100vw - 12rem);
+    transform: translateX(-50%);
+  }
+  body:has(#guess.wide) #bearing {
+    display: none;
   }
   #round {
     padding: 0.2rem 0.5rem;
