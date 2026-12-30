@@ -302,6 +302,7 @@
 .revealed #tools,
 .revealed #open,
 .revealed #lock,
+.revealed #pinged,
 .revealed .sizes {
   display: none !important;
 }
@@ -352,6 +353,52 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   transform: translateX(-50%);
+}
+/* A spot that a teammate points at */
+.ping {
+  position: absolute;
+  z-index: 6;
+  width: 1rem;
+  height: 1rem;
+  border: 3px solid var(--page);
+  border-radius: 50%;
+  background: #ffd04d;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.ping::before,
+.ping::after {
+  content: "";
+  position: absolute;
+  inset: -1.3rem;
+  border: 4px solid #ffd04d;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--page), inset 0 0 0 2px var(--page);
+  animation: ping 1.5s ease-out infinite both;
+}
+.ping::after {
+  animation-delay: 500ms;
+}
+.ping small {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 50%;
+  padding: 0 0.4rem;
+  border-radius: 5px;
+  background: #ffd04d;
+  color: var(--page);
+  font: 650 0.8rem/1.5 Schibsted, sans-serif;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+#pinged,
+#open.pinged {
+  background: #ffd04d;
+  color: var(--page);
+}
+#pinged {
+  width: 100%;
+  overflow-wrap: anywhere;
 }
 .pin.answer {
   z-index: 5;
@@ -501,6 +548,15 @@
 @keyframes beat {
   from {
     transform: scale(1.25);
+  }
+}
+@keyframes ping {
+  from {
+    transform: scale(0.2);
+  }
+  to {
+    transform: scale(1.2);
+    opacity: 0;
   }
 }
 @keyframes drop {

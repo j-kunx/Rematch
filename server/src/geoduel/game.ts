@@ -1,7 +1,7 @@
 import type { Person } from "../rooms.ts";
 import { smallest, type Teams } from "../golf/settings.ts";
 import { boundsOf, candidates, codeAt, distance, isInArea, points, scaleOf, type Bounds, type Point } from "./places.ts";
-import type { Find, Phase, Pin, Place, RoundResult, State } from "./protocol.ts";
+import type { Find, Phase, Pin, Ping, Place, RoundResult, State } from "./protocol.ts";
 import type { GeoDuelSettings } from "./settings.ts";
 
 /** All times in milliseconds. */
@@ -30,7 +30,7 @@ type Found = Place & Point;
 type Deps = {
   timing: Timing;
   won(id: string): void;
-  send(id: string, event: "state" | "pin" | "find", data: State | Pin | Find): void;
+  send(id: string, event: "state" | "pin" | "ping" | "find", data: State | Pin | Ping | Find): void;
   /** The game is over by itself, after the winner was shown. */
   ended(): void;
 };
@@ -260,6 +260,13 @@ export default class Game {
     if (this.phase !== "play" || !player || player.guessed) return;
     player.pin = { lat, lng };
     for (const mate of this.#members(player.team)) if (mate !== player) this.#deps.send(mate.id, "pin", { id, lat, lng });
+  }
+
+  /** Shows teammates a spot for a moment. This also works after a guess, to help the others. */
+  ping(id: string, lat: number, lng: number): void {
+    const player = this.#player(id);
+    if (this.phase !== "play" || !player) return;
+    for (const mate of this.#members(player.team)) if (mate !== player) this.#deps.send(mate.id, "ping", { id, lat, lng });
   }
 
   guess(id: string): void {

@@ -131,6 +131,22 @@ test("only teammates see pins during a round", (t) => {
   assert.deepEqual(state("bob").players[0]!.pin, { lat: 10, lng: 20 }, "a pin counts without a guess");
 });
 
+test("a ping reaches only teammates, during a round, and leaves the pin alone", (t) => {
+  const { game, pass, state, sent } = setup(t, ["Ann", "Bob", "Cat", "Dan"]);
+  const pings = () => sent.filter(({ event }) => event === "ping");
+  game.ping("ann", 1, 2);
+  assert.equal(pings().length, 0, "not before the round");
+  pass(4000);
+  game.pin("ann", 10, 20);
+  game.guess("ann");
+  game.ping("ann", 1, 2);
+  assert.deepEqual(pings(), [{ id: "cat", event: "ping", data: { id: "ann", lat: 1, lng: 2 } }]);
+  assert.deepEqual(state().players[0]!.pin, { lat: 10, lng: 20 });
+  pass(15_000);
+  game.ping("ann", 1, 2);
+  assert.equal(pings().length, 1, "not after the round");
+});
+
 test("a team without health loses, and then the room gets its turn back", (t) => {
   const { game, pass, state, wins, places, over } = setup(t, ["Ann", "Bob"], { health: 5000 });
   pass(4000 + 120_000 + 11_000 + 4000);

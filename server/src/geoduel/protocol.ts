@@ -4,7 +4,7 @@ import type { Movement } from "./settings.ts";
 
 // What the server and server/public/assets/geoduel-game.js say to each other.
 // Client to server: pin(lat, lng) to place or move the pin, guess() to lock it in,
-// found(id, place) as the answer to "find". The place is null if there was no Street View.
+// ping(lat, lng) to show the team a spot, found(id, place) as the answer to "find". The place is null if there was no Street View.
 
 /** search: looking for a place. intro: the round is announced. play: everyone guesses. result: what the round did. end: the final result. */
 export type Phase = "search" | "intro" | "play" | "result" | "end";
@@ -59,6 +59,8 @@ export type State = {
 };
 /** "pin" event: someone on your team moved their pin. */
 export type Pin = { id: string } & Point;
+/** "ping" event: someone on your team points at a spot. */
+export type Ping = Pin;
 /** "find" event: look for Street View near one of these points. */
 export type Find = { id: number; points: Point[]; /** In metres. */ radius: number };
 // "gone" event: this person is not in a running game.

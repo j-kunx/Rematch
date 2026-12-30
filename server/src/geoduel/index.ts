@@ -74,6 +74,7 @@ export function attachGeoDuel(
         }
       });
     on("pin", z.tuple([lat, lng]), (game, args) => game.pin(id, ...args));
+    on("ping", z.tuple([lat, lng]), (game, args) => game.ping(id, ...args));
     on("guess", z.tuple([]), (game) => game.guess(id));
     on("found", z.tuple([z.int(), place.nullable()]), (game, args) => game.found(id, ...args));
   }

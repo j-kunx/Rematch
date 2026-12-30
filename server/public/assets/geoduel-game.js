@@ -59,6 +59,7 @@ window.gm_authFailure = () => setText($("error"), "Google Maps refused the key. 
 const socket = io({ path: "/geoduel/socket.io", transports: ["websocket"], autoConnect: false });
 let state;
 const me = () => state.players.find((player) => player.id === state.you);
+const hasMates = () => state.players.some((player) => player.team === state.team && player.id !== state.you);
 
 /** The server asks one browser at a time to look for a place. */
 socket.on("find", async ({ id, points, radius }) => {
@@ -175,13 +176,73 @@ function makeMap() {
   map.addListener("click", ({ latLng }) => {
     if (state.phase !== "play" || me().guessed) return;
     const at = { lat: latLng.lat(), lng: latLng.lng() };
+    // The click may be half of a double click, so teammates see the pin a little later.
+    const before = unsent ? unsent.before : me().pin;
+    clearTimeout(unsent?.timer);
+    const wait = !hasMates() || endsAt - performance.now() < 1500 ? 0 : DOUBLE_CLICK;
+    unsent = { at, before, timer: setTimeout(sendPin, wait) };
     me().pin = at;
-    socket.emit("pin", at.lat, at.lng);
+    if (!wait) sendPin();
     play("pass");
     renderPins();
     renderLock();
   });
+  map.addListener("dblclick", ({ latLng }) => {
+    if (state.phase !== "play" || !hasMates()) return;
+    if (unsent) {
+      clearTimeout(unsent.timer);
+      me().pin = unsent.before;
+      unsent = undefined;
+      renderPins();
+      renderLock();
+    }
+    const at = { lat: latLng.lat(), lng: latLng.lng() };
+    socket.emit("ping", at.lat, at.lng);
+    showPing(state.you, at);
+  });
 }
+const DOUBLE_CLICK = 500;
+/** Your pin before the server knows it, and where it was before. */
+let unsent;
+function sendPin() {
+  if (!unsent) return;
+  clearTimeout(unsent.timer);
+  socket.emit("pin", unsent.at.lat, unsent.at.lng);
+  unsent = undefined;
+}
+
+// --- Pings: a double click shows teammates a spot for a moment ---
+const PING_TIME = 6000;
+const pings = new Map(); // One for each person
+function showPing(id, at) {
+  const player = state.players.find((one) => one.id === id);
+  if (!map || !player || state.phase !== "play") return;
+  removePing(id);
+  const own = id === state.you;
+  const element = el("div", "ping", el("small", "", own ? "You" : player.name));
+  pings.set(id, { overlay: new HtmlPin(element, at), timer: setTimeout(() => removePing(id), PING_TIME) });
+  play("guessed");
+  if (own) return;
+  $("open").classList.add("pinged");
+  if (map.getBounds()?.contains(at)) return;
+  setText($("pinged"), `Show ${player.name}'s ping`);
+  $("pinged").hidden = false;
+  $("pinged").onclick = () => {
+    map.panTo(at);
+    $("pinged").hidden = true;
+  };
+}
+function removePing(id) {
+  const ping = pings.get(id);
+  if (!ping) return;
+  clearTimeout(ping.timer);
+  ping.overlay.setMap(null);
+  pings.delete(id);
+  if ([...pings.keys()].some((other) => other !== state.you)) return;
+  $("pinged").hidden = true;
+  $("open").classList.remove("pinged");
+}
+socket.on("ping", ({ id, lat, lng }) => state && showPing(id, { lat, lng }));
 const isWorld = ({ west, east }) => east - west >= 360;
 function resetMap() {
   if (isWorld(state.bounds)) {
@@ -274,7 +335,10 @@ resize(0);
 $("larger").addEventListener("click", () => resize(1));
 $("smaller").addEventListener("click", () => resize(-1));
 $("lock").addEventListener("click", () => {
-  if (state?.phase === "play" && me().pin && !me().guessed) socket.emit("guess");
+  if (state?.phase === "play" && me().pin && !me().guessed) {
+    sendPin();
+    socket.emit("guess");
+  }
 });
 function renderLock() {
   const { pin, guessed } = me();
@@ -406,6 +470,7 @@ function renderOverlay() {
     const strongest = Math.max(...teams.map(({ multiplier }) => multiplier));
     const rule = { moving: "You can move around", still: "No moving. You can turn and zoom", frozen: "No moving, turning or zooming" }[movement];
     $("overlay").replaceChildren(el("h1", "", `Round ${round}`), versus(), el("p", "", strongest > 1 ? `Up to ${times(strongest)} damage` : rule));
+    if (hasMates()) $("overlay").append(el("p", "", "Double-click the map to ping a spot for your team"));
   }
   if (phase !== "end") return;
   const table = el("table", "", el("tr", "", ...["Round", "Place", "You", "They", "Damage"].map((text) => el("th", "", text))));
@@ -429,6 +494,9 @@ function render(old) {
   const { phase, round, place, left } = state;
   endsAt = left === null ? undefined : performance.now() + left;
   const changed = phase !== shownPhase || round !== shownRound;
+  // Without teammates, a double click zooms in as usual.
+  map.setOptions({ disableDoubleClickZoom: hasMates() });
+  if (phase !== "play") for (const id of [...pings.keys()]) removePing(id);
   setText($("round"), round ? `Round ${round}` : "Get ready");
   renderSides();
   document.body.classList.toggle("revealed", phase === "result" || phase === "end");
@@ -467,6 +535,14 @@ function render(old) {
 socket.on("state", (next) => {
   const old = state;
   state = next;
+  if (unsent) {
+    const mine = me();
+    if (next.phase === "play" && next.round === old.round && mine && !mine.guessed) mine.pin = unsent.at;
+    else {
+      clearTimeout(unsent.timer);
+      unsent = undefined;
+    }
+  }
   if (ready) render(old);
 });
 maps.then(() => {
