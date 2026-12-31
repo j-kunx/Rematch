@@ -89,7 +89,7 @@ Short Fuse reads its words from `server/src/fuse/words`. To add words, put them 
 
 ## Change the songs in Beat Guess
 
-The songs are in `server/src/beatguess/songs.ts`, one line each. `node scripts/beat-songs.mts` checks that all of them have a clip, and `node scripts/beat-songs.mts 80s` checks one list.
+The songs are in `server/src/beatguess/songs.ts`, one line each with its genre. `node scripts/beat-songs.mts` checks that all of them have a clip, and `node scripts/beat-songs.mts 80s` checks one list.
 
 The clips are the 30-second previews that Deezer offers without an account, or Apple's where Deezer has none. The server fetches them during a game, so it needs access to the internet, and keeps them only until the next song.
 

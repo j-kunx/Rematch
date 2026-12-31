@@ -215,12 +215,27 @@ function scribble(act) {
 const PACKS = {
   older: "60s and 70s", "80s": "80s", "90s": "90s", "2000s": "2000s", "2010s": "2010s", "2020s": "2020s", german: "German hits",
 };
+const GENRES = {
+  pop: "Pop", rock: "Rock and metal", hiphop: "Hip hop", dance: "Dance and electronic", soul: "R&B, soul and disco", country: "Country and folk",
+};
 
 function beatguess(act) {
   const save = (body) => act("settings", body);
-  let chosen = [];
-  const packs = Object.entries(PACKS).map(([id, name]) =>
-    [id, toggle(name, (on) => save({ packs: on ? [...chosen, id] : chosen.filter((pack) => pack !== id) }))]);
+  /** One switch for each name. `key` is the setting that lists those that are on. */
+  const switches = (key, names) => {
+    let chosen = [];
+    const all = Object.entries(names).map(([id, name]) =>
+      [id, toggle(name, (on) => save({ [key]: on ? [...chosen, id] : chosen.filter((one) => one !== id) }))]);
+    return {
+      elements: all.map(([, setting]) => setting.element),
+      show(now, isHost) {
+        chosen = now;
+        for (const [id, setting] of all) setting.show(now.includes(id), isHost);
+      },
+    };
+  };
+  const packs = switches("packs", PACKS);
+  const genres = switches("genres", GENRES);
   const songs = slider("Songs", { min: 5, max: 30, text: String }, (n) => save({ songs: n }));
   const seconds = choice("Time to guess", [10, 15, 20, 25, 30].map((n) => [n, `${n} s`]), (value) => save({ seconds: Number(value) }));
   const hints = slider("Hints", { min: 0, max: 5, text: String }, (n) => save({ hints: n }));
@@ -228,12 +243,13 @@ function beatguess(act) {
   return {
     elements: [
       el("div", { className: "groups" },
-        group("Music", ...packs.map(([, setting]) => setting.element)),
+        group("Music", ...packs.elements),
+        group("Genres", ...genres.elements),
         group("Round", songs.element, seconds.element, hints.element, artist.element)),
     ],
     show(lobby, isHost) {
-      chosen = lobby.packs;
-      for (const [id, setting] of packs) setting.show(chosen.includes(id), isHost);
+      packs.show(lobby.packs, isHost);
+      genres.show(lobby.genres, isHost);
       songs.show(lobby.songs, isHost);
       seconds.show(lobby.seconds, isHost);
       hints.show(lobby.hints, isHost);

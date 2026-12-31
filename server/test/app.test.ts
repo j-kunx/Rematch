@@ -643,6 +643,9 @@ test("Beat Guess runs from the lobby to a clip that only players can fetch", asy
   const lines: any[] = [];
   socket.on("state", (next) => (state = next));
   socket.on("chat", (line) => lines.push(line));
+  await act(cookies[0]!, code, "settings", { genres: ["country"] });
+  assert.equal(await act(cookies[0]!, code, "start"), 400, "too few songs");
+  await act(cookies[0]!, code, "settings", { genres: ["rock", "hiphop"] });
   assert.equal(await act(cookies[0]!, code, "start"), 200);
   for (let i = 0; i < 300 && !(state?.audio && state.endsAt); i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal(state.phase, "ready");

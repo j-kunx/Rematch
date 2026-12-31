@@ -5,11 +5,11 @@ import Game, { TIMING, type Clip } from "../src/beatguess/game.ts";
 import { isOriginal, matching } from "../src/beatguess/previews.ts";
 import type { ChatLine } from "../src/beatguess/protocol.ts";
 import { changeBeatGuess, defaultBeatGuess, type BeatGuessSettings } from "../src/beatguess/settings.ts";
-import { PACKS, SONGS, type Song } from "../src/beatguess/songs.ts";
+import { GENRES, PACKS, SONGS, songsFor, type Song } from "../src/beatguess/songs.ts";
 import type { Person } from "../src/rooms.ts";
 
 const person = (name: string): Person => ({ id: name.toLowerCase(), name, avatar: [0, 0, 0, 0] });
-const song = (title: string, artists: string[] = ["Some Singer"], aliases: string[] = []): Song => ({ title, artists, aliases });
+const song = (title: string, artists: string[] = ["Some Singer"], aliases: string[] = []): Song => ({ title, artists, genre: "pop", aliases });
 const LIST = Array.from({ length: 12 }, (_, i) => song(`Secret Melody ${i}`, [`Hidden Band ${i}`]));
 
 async function setup(t: TestContext, names: string[], change: Partial<BeatGuessSettings> = {}, options: { songs?: Song[]; load?: (song: Song) => Promise<Clip | undefined>; heard?: Set<Song> } = {}) {
@@ -73,15 +73,24 @@ test("every song is complete, and none is there twice", () => {
   const seen = new Set<string>();
   for (const pack of PACKS) {
     assert.ok(SONGS[pack].length >= 30, pack);
-    for (const { title, artists } of SONGS[pack]) {
+    for (const { title, artists, genre } of SONGS[pack]) {
       assert.ok(title && artists.length && artists.every(Boolean), `${pack}: ${title}`);
+      assert.ok(GENRES.includes(genre), `${pack}: ${title} has the genre ${genre}`);
       const key = `${artists[0]} ${title}`;
       assert.ok(!seen.has(key), key);
       seen.add(key);
-      for (const guess of [title, title.replace(/\([^)]*\)/g, "")]) assert.equal(judge(guess, { title, artists, aliases: [] }).title, "right", title);
+      for (const guess of [title, title.replace(/\([^)]*\)/g, "")]) assert.equal(judge(guess, { title, artists, genre, aliases: [] }).title, "right", title);
     }
   }
   assert.deepEqual(SONGS.older.find((one) => one.title === "September")?.artists, ["Earth, Wind & Fire"]);
+});
+
+test("genres narrow the packs down", () => {
+  const songs = songsFor(["80s", "90s"], ["hiphop"]);
+  assert.equal(songs.length, 2);
+  assert.ok(songs.every((list) => list.length >= 10 && list.every((one) => one.genre === "hiphop")));
+  assert.deepEqual(songsFor(["80s"], [...GENRES]), [SONGS["80s"]]);
+  for (const genre of GENRES) assert.ok(songsFor(defaultBeatGuess().packs, [genre]).flat().length >= 30, genre);
 });
 
 test("the original recording is preferred to covers and remixes", () => {
@@ -207,7 +216,9 @@ test("settings are checked", () => {
   const settings = defaultBeatGuess();
   assert.equal(changeBeatGuess(settings, { packs: ["german", "80s", "80s"], seconds: 30 }), undefined);
   assert.deepEqual(settings.packs, ["80s", "german"]);
-  for (const bad of [{ packs: [] }, { packs: ["polka"] }, { songs: 99 }, { seconds: 12 }, { hints: -1 }, { other: 1 }]) {
+  assert.equal(changeBeatGuess(settings, { genres: ["rock", "pop", "rock"] }), undefined);
+  assert.deepEqual(settings.genres, ["pop", "rock"]);
+  for (const bad of [{ genres: [] }, { genres: ["polka"] }, { packs: [] }, { packs: ["polka"] }, { songs: 99 }, { seconds: 12 }, { hints: -1 }, { other: 1 }]) {
     assert.ok(changeBeatGuess(settings, bad), JSON.stringify(bad));
   }
 });

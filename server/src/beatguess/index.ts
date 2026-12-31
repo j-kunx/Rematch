@@ -8,7 +8,7 @@ import type { Sessions } from "../session.ts";
 import Game, { TIMING, type Clip, type Timing } from "./game.ts";
 import type { File, Track } from "./previews.ts";
 import type { BeatGuessSettings } from "./settings.ts";
-import { SONGS, type Song } from "./songs.ts";
+import { songsFor, type Song } from "./songs.ts";
 
 export type LoadTrack = (song: Song) => Promise<Track | undefined>;
 
@@ -107,6 +107,9 @@ export function attachBeatGuess(
     start(code: string, people: Iterable<Person>, settings: BeatGuessSettings): string | undefined {
       const all = [...people];
       if (all.length < 2) return "Beat Guess needs at least 2 players.";
+      const songs = songsFor(settings.packs, settings.genres);
+      const count = songs.flat().length;
+      if (count < settings.songs) return `Only ${count} ${count === 1 ? "song fits" : "songs fit"} your choice. Turn on more music or play fewer songs.`;
       stop(code);
       for (const { id } of all) {
         const old = codes.get(id);
@@ -115,7 +118,7 @@ export function attachBeatGuess(
       }
       if (!heard.has(code)) heard.set(code, new Set());
       const game = new Game(all, settings, {
-        songs: settings.packs.map((pack) => SONGS[pack]),
+        songs,
         heard: heard.get(code)!,
         timing,
         async load(song) {
