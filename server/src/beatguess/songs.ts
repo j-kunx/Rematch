@@ -239,6 +239,7 @@ const LISTS = {
     Kool & The Gang | Ladies' Night | soul
     Kool & The Gang | Get Down On It | soul
     Kylie Minogue | The Loco-Motion | pop
+    Laid Back | Sunshine Reggae | pop
     Laura Branigan | Self Control | pop
     Lionel Richie | All Night Long (All Night) | soul
     Lionel Richie | Hello | soul
@@ -1255,8 +1256,8 @@ const LISTS = {
     Twenty One Pilots | Ride | rock
     Twenty One Pilots | Heathens | rock
     Twenty One Pilots | Car Radio | rock
-    Tyler, The Creator | EARFQUAKE | hiphop
-    Tyler, The Creator | See You Again | hiphop
+    Tyler, The Creator, Tyler | EARFQUAKE | hiphop
+    Tyler, The Creator, Tyler | See You Again | hiphop
     Vance Joy | Riptide | country
     Walk the Moon | Shut Up and Dance | rock
     Wiz Khalifa, Charlie Puth | See You Again | hiphop
@@ -1264,7 +1265,6 @@ const LISTS = {
     Wiz Khalifa | Young, Wild & Free | hiphop
     X Ambassadors | Renegades | rock
     XXXTENTACION | SAD! | hiphop
-    XXXTENTACION | Moonlight | hiphop
     Zara Larsson | Lush Life | pop
     Zayn | PILLOWTALK | pop
     Zedd | Clarity | dance
@@ -1466,7 +1466,6 @@ const LISTS = {
     Sam Fender | Seventeen Going Under | rock
     Sam Smith, Kim Petras | Unholy | pop
     Shaboozey | A Bar Song (Tipsy) | country
-    Shakira | TQG | pop
     Shouse | Love Tonight | dance
     sombr | back to friends | pop
     Stephen Sanchez | Until I Found You | pop
@@ -1569,7 +1568,6 @@ const LISTS = {
     Die Toten Hosen | Hier kommt Alex | rock
     Die Toten Hosen | Alles aus Liebe | rock
     Die Toten Hosen | Altes Fieber | rock
-    Die Toten Hosen | An Tagen wie diesen | rock
     Die Toten Hosen | Bonnie & Clyde | rock
     Die Toten Hosen | Steh auf, wenn du am Boden bist | rock
     DJ Ötzi | Ein Stern (...der deinen Namen trägt) | pop
@@ -1617,12 +1615,10 @@ const LISTS = {
     Kraftwerk | Das Model | dance
     Kraftwerk | Die Roboter | dance
     Kraftwerk | Autobahn | dance
-    Laid Back | Sunshine Reggae | pop
     LEA | Leiser | pop
     LEA | Treppenhaus | pop
     LEA | Immer wenn wir uns sehn | pop
     Lorenz Büffel | Johnny Däpp | pop
-    Lou Bega | Gentleman | pop
     Luciano | Beautiful Girl | hiphop
     Madsen | Du schreibst Geschichte | rock
     Marianne Rosenberg | Er gehört zu mir | pop
@@ -1733,7 +1729,6 @@ const LISTS = {
     Udo Jürgens | Mit 66 Jahren | pop
     Udo Lindenberg | Sonderzug nach Pankow | rock
     Udo Lindenberg | Cello | rock
-    Udo Lindenberg | Hinterm Horizont | rock
     Udo Lindenberg | Mein Ding | rock
     Wanda | Bologna | pop
     Wanda | Bussi Baby | pop
@@ -1753,9 +1748,12 @@ export const GENRES = ["pop", "rock", "hiphop", "dance", "soul", "country"] as c
 export type Genre = (typeof GENRES)[number];
 export type Song = { title: string; artists: string[]; genre: Genre; aliases: string[] };
 
-// "Earth, Wind & Fire" is one artist, so its comma does not separate two.
-const ONE_NAME = /Earth, Wind & Fire/;
-const names = (text = "") => (ONE_NAME.test(text) ? [text] : text.split(", ").filter(Boolean));
+// These are one artist, so their first comma does not separate two.
+const ONE_NAME = /^(Earth, Wind & Fire|Tyler, The Creator)(?:, |$)/;
+const names = (text = ""): string[] => {
+  const one = ONE_NAME.exec(text);
+  return one ? [one[1]!, ...names(text.slice(one[0].length))] : text.split(", ").filter(Boolean);
+};
 
 export const SONGS: Record<Pack, Song[]> = Object.fromEntries(
   Object.entries(LISTS).map(([pack, list]) => [pack, list.trim().split("\n").map((line) => {
