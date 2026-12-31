@@ -24,6 +24,7 @@ People meet in a room with a 4-letter code. The host picks a game, guests can pr
 | Last Card | `/lastcard/` | Written for this site, match the colour or the number, with house rules |
 | Stadt Land Fluss | `/stadtlandfluss/` | Written for this site, the classic with one letter and several categories, in English and German |
 | Cloudstead | `/cloudstead/` | Written for this site, settling, trading and building on a board of fields, with its own maps, storm and charms |
+| Turf | `/turf/` | Written for this site, take land by drawing loops, alone or in teams, as in Paper.io |
 | Type Race | `/typerace/` | Written for this site, a typing race for a cup, in English and German |
 
 No database: rooms and scores live in memory and are gone after a restart.

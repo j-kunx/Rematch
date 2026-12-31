@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Turf on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/turf.css" />
+    <script src="/assets/turf-game.js" type="module"></script>
+  </head>
+  <body class="turf">
+    <canvas id="view" role="img" aria-label="The land and everyone on it"></canvas>
+    <ol id="ranking" aria-label="Land"></ol>
+    <p id="time" hidden></p>
+    <button class="key" type="button" id="sound"></button>
+    <canvas id="map" aria-hidden="true"></canvas>
+    <ul id="news" aria-live="polite"></ul>
+    <div id="banner" role="status" hidden></div>
+    <div id="overlay" aria-live="polite" hidden></div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

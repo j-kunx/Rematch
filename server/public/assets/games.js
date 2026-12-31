@@ -63,6 +63,12 @@ export const games = {
     name: "Curves",
     about: "Your line never stops growing. Steer it around everyone else's, grab power-ups, and be the last one who has not crashed.",
   },
+  turf: {
+    group: "action",
+    short: "Draw loops, take the land",
+    name: "Turf",
+    about: "Leave your land, draw a loop and get back to make it yours. Cross someone's trail to catch them, and guard your own. Alone or in teams.",
+  },
   blast: {
     group: "action",
     short: "Bombs, crates and power-ups",

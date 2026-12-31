@@ -27,7 +27,7 @@ export const itemPicture = (item) => drawing("0 0 24 24", ITEMS[item].map(([d, f
 
 const numbers = (text) => text.match(/-?[\d.]+/g).map(Number);
 /** Draws the few kinds of SVG elements that characters are made of. */
-function drawSvg(ctx, element) {
+export function drawSvg(ctx, element) {
   const get = (name) => element.getAttribute(name);
   const n = (name) => Number(get(name));
   ctx.save();

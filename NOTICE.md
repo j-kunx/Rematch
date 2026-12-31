@@ -50,9 +50,9 @@ Written for this project. It follows the rules of the team duels in [GeoGuessr](
 
 Written for this project, with its own holes, drawings and rules. How the ball rolls and bounces is tuned to feel like [Golf With Your Friends](https://en.wikipedia.org/wiki/Golf_With_Your_Friends), but it shares no code, models, courses or sounds with it. It is drawn with [three.js](https://threejs.org/) (MIT).
 
-## Curves, Blast, Tanks, Sketch Phone, Punchline, Imposter, Last Card, Stadt Land Fluss and Type Race
+## Curves, Blast, Tanks, Sketch Phone, Punchline, Imposter, Last Card, Stadt Land Fluss, Type Race and Turf
 
-Written for this project, with their own code, drawings, words and texts. Their rules follow well-known games: Achtung, die Kurve, Bomberman, ShellShock Live, Gartic Phone, Quiplash, Undercover, UNO, Stadt Land Fluss and TypeRacer. They share nothing else with them and are not connected to their makers.
+Written for this project, with their own code, drawings, words and texts. Their rules follow well-known games: Achtung, die Kurve, Bomberman, ShellShock Live, Gartic Phone, Quiplash, Undercover, UNO, Stadt Land Fluss, TypeRacer and Paper.io. They share nothing else with them and are not connected to their makers.
 
 ## Cloudstead
 
