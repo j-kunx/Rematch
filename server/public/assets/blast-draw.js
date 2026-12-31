@@ -1,11 +1,20 @@
 import { BURNING, CRATE, DIRS, FLAME, PILLAR, SKULL, TICK, TILE, WALL } from "./blast-rules.js";
 import { bust } from "./character.js";
 import { drawing } from "./drawing.js";
+import { BONE, BONE_DARK, burst, COAL, COAL_LIGHT, RED, RED_DARK, STEEL, SUN, TONES } from "./scene-parts.js";
 
 // Draws the arena on a canvas. Pictures from other files cannot get onto it,
 // so characters are drawn here from the paths of their SVG.
 
 const INK = "#1b1a1f";
+const [GROUND, FIRE, DEEP] = TONES.blast;
+const SHADE = `${DEEP}59`; // What lies in shadow keeps some of its own colour
+const FLOOR = ["#7a9c52", "#84a85b"];
+const outline = (svg) => new Path2D(/ d="([^"]+)"/.exec(svg)[1]);
+// 100 wide from the middle to the longest tip
+const SPARKS = [[outline(burst(100, 9, 0.5, "")), SUN], [outline(burst(58, 8, 0.5, "", 0.3)), RED]];
+/** The lit edge of a bomb, for a radius of 70. */
+const GLEAM = new Path2D("M-48-22C-42-42-26-52-10-54-4-54-4-46-10-45-24-42-34-34-39-19-42-13-50-15-48-22z");
 export const COLORS = ["#ff5a45", "#4d9bff", "#ffd04d", "#4fbf5b", "#a56bff", "#ff9a2e", "#35cfc6", "#ff86c3", "#f4f1e6", "#9c6238", "#c5e63f", "#3f4fb5"];
 export const TEAM_COLORS = ["#ff5a45", "#4d9bff", "#ffd04d", "#4fbf5b"];
 export const CURSES = ["", "Slow", "Too fast", "Backwards", "Loose bombs", "No bombs", "Tiny flames"];
@@ -14,11 +23,11 @@ export const CURSES = ["", "Slow", "Too fast", "Backwards", "Loose bombs", "No b
 const ITEMS = [
   [],
   [["M10.500 7.500a7 7 0 1 0 .01 0z", INK], ["M14.500 8.500l2.500-3c1-1 2-.5 3 .5", "", "#8a6a3c", 1.800], ["M7 12.500a4 4 0 0 1 2.500-2", "", "#fff", 1.500]],
-  [["M12.500 2c.5 4 6 6.500 6 12.500a6.500 6.500 0 0 1-13 0c0-3.500 2.500-4.500 2.500-8 2 .8 3 2 3.200 3.500C12.500 8 12.800 5 12.500 2z", "#f2622a"], ["M12 12c.5 2 3 2.500 3 5a3 3 0 0 1-6 0c0-2 2.500-2.500 3-5z", "#ffd04d"]],
+  [["M12.500 2c.5 4 6 6.500 6 12.500a6.500 6.500 0 0 1-13 0c0-3.500 2.500-4.500 2.500-8 2 .8 3 2 3.200 3.500C12.500 8 12.800 5 12.500 2z", FIRE], ["M12 12c.5 2 3 2.500 3 5a3 3 0 0 1-6 0c0-2 2.500-2.500 3-5z", SUN]],
   [["M5 4h8v8l6 2.500c1.500.6 2 2 2 4H5z", "#3b82dd"], ["M4.500 18.500h17v2.500h-17z", "#20365c"], ["M5 7h8", "", "#fff", 1.800]],
   [["M2.500 4h6v7l5 2.500v4h-11z", "#4fae57"], ["M2 17h12v2.500H2z", "#235c2b"], ["M18.500 11a4 4 0 1 0 .01 0z", INK], ["M16 7.500l1.500-2.500M20 7l.5-3", "", "#8a6a3c", 1.600]],
-  [["M7 16v-2C3.500 12 3.500 4.500 10 4h4.500c5 0 7 4 5.500 8-.6 1.800-2 2.500-3 3v1z", "#e0402f"], ["M6.500 16h11v4h-11z", "#fff"], ["M6.500 16h11v4h-11z", "", "#7d1c0c", 1.200], ["M9 11.500c2 1 4 .5 4.500-1.500", "", "#7d1c0c", 1.500]],
-  [["M7 8h10v13H7z", "#4b5160"], ["M12 8V3M9 3.500q3-2.500 6 0", "", "#4b5160", 1.800], ["M12 10.500a2.500 2.500 0 1 0 .01 0z", "#ff5a45"], ["M9.500 18h5", "", "#fff", 1.600]],
+  [["M7 16v-2C3.500 12 3.500 4.500 10 4h4.500c5 0 7 4 5.500 8-.6 1.800-2 2.500-3 3v1z", RED], ["M6.500 16h11v4h-11z", "#fff"], ["M6.500 16h11v4h-11z", "", RED_DARK, 1.200], ["M9 11.500c2 1 4 .5 4.500-1.500", "", RED_DARK, 1.500]],
+  [["M7 8h10v13H7z", COAL_LIGHT], ["M12 8V3M9 3.500q3-2.500 6 0", "", COAL_LIGHT, 1.800], ["M12 10.500a2.500 2.500 0 1 0 .01 0z", RED], ["M9.500 18h5", "", "#fff", 1.600]],
   [["M12 3C7 3 4 6.200 4 10.500c0 2.800 1.300 4.500 3 5.500v4.500h10V16c1.700-1 3-2.700 3-5.500C20 6.200 17 3 12 3z", "#fff"], ["M8.700 9a2.200 2.200 0 1 0 .01 0zM15.300 9a2.200 2.200 0 1 0 .01 0z", INK], ["M10.500 17v3.500M13.500 17v3.500M12 13.500v1.500", "", INK, 1.300]],
 ];
 /** An item as an element, for the page around the arena. */
@@ -129,18 +138,21 @@ export class Painter {
   }
   #crate(ctx, x, y) {
     const s = this.#size;
-    const [left, up, side] = this.#block(ctx, x, y, "#c48d4e", "#7f5227", 0.04);
-    ctx.strokeStyle = "#96642f";
-    ctx.lineWidth = Math.max(1, s * 0.045);
+    const [left, up, side] = this.#block(ctx, x, y, "#c98a4b", "#6e3f1a", 0.04);
+    const [a, b, wide, high] = [left + side * 0.14, up + side * 0.13, side * 0.72, side * 0.54];
+    ctx.fillStyle = "#9a5f2d";
+    ctx.fillRect(a, b, wide, high);
+    ctx.save();
     ctx.beginPath();
-    for (const part of [0.27, 0.54]) {
-      ctx.moveTo(left + side * 0.04, up + side * part);
-      ctx.lineTo(left + side * 0.96, up + side * part);
-    }
+    ctx.rect(a, b, wide, high);
+    ctx.clip();
+    ctx.strokeStyle = "#e6ae6c";
+    ctx.lineWidth = side * 0.15;
+    ctx.beginPath();
+    ctx.moveTo(a, b + high);
+    ctx.lineTo(a + wide, b);
     ctx.stroke();
-    ctx.fillStyle = "#96642f";
-    ctx.fillRect(left + side * 0.12, up, side * 0.12, side * 0.8);
-    ctx.fillRect(left + side * 0.76, up, side * 0.12, side * 0.8);
+    ctx.restore();
   }
 
   /** Everything that seldom changes: the floor, pillars, crates and walls. */
@@ -148,11 +160,11 @@ export class Painter {
     const ground = canvas(this.#canvas.width, this.#canvas.height);
     const ctx = ground.getContext("2d");
     const s = this.#size;
-    ctx.fillStyle = "#4a4d57";
+    ctx.fillStyle = GROUND;
     ctx.beginPath();
     ctx.roundRect(0, 0, ground.width, ground.height, s * 0.25);
     ctx.fill();
-    ctx.fillStyle = "#33353c";
+    ctx.fillStyle = DEEP;
     const edge = this.#rim * s - s * 0.1;
     ctx.beginPath();
     ctx.roundRect(edge, edge, ground.width - edge * 2, ground.height - edge * 2, s * 0.1);
@@ -161,10 +173,10 @@ export class Painter {
       for (let column = 0; column < w; column++) {
         const [x, y] = this.#place(column, row);
         const cell = cells[row * w + column];
-        ctx.fillStyle = (row + column) % 2 ? "#7a9a63" : "#83a36b";
+        ctx.fillStyle = FLOOR[(row + column) % 2];
         ctx.fillRect(x - s / 2, y - s / 2, s, s);
-        if (cell === PILLAR) this.#block(ctx, x, y, "#8d929f", "#565a66");
-        if (cell === WALL) this.#block(ctx, x, y, "#6b6076", "#3d3646");
+        if (cell === PILLAR) this.#block(ctx, x, y, STEEL, "#666b7a");
+        if (cell === WALL) this.#block(ctx, x, y, "#8a2410", DEEP);
         if (cell === CRATE || cell === BURNING) this.#crate(ctx, x, y);
       }
     }
@@ -218,7 +230,7 @@ export class Painter {
     let lift = 0;
     if (flying < 1) {
       const [tx, ty] = this.#place(column, row);
-      ctx.strokeStyle = "#1b1a1f99";
+      ctx.strokeStyle = `${DEEP}99`;
       ctx.lineWidth = s * 0.06;
       ctx.beginPath();
       ctx.arc(tx, ty, s * 0.32, 0, 7);
@@ -232,11 +244,11 @@ export class Painter {
     const left = bomb.goesOff - now;
     const beat = this.#calm ? 0 : Math.sin(now / (left < 700 ? 45 : 110)) * 0.03;
     const r = s * (0.35 + beat);
-    ctx.fillStyle = "#0003";
+    ctx.fillStyle = SHADE;
     ctx.beginPath();
     ctx.ellipse(x, ground + s * 0.3, s * 0.32, s * 0.12, 0, 0, 7);
     ctx.fill();
-    ctx.fillStyle = left < 500 ? "#8c2417" : "#25262d";
+    ctx.fillStyle = left < 500 ? RED_DARK : COAL;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, 7);
     ctx.fill();
@@ -244,14 +256,11 @@ export class Painter {
     ctx.beginPath();
     ctx.roundRect(x - s * 0.12, y - r - s * 0.05, s * 0.24, s * 0.14, s * 0.03);
     ctx.fill();
+    this.#shape(ctx, GLEAM, SUN, x, y, r / 70);
     ctx.lineCap = "round";
-    ctx.strokeStyle = "#ffffffcc";
     ctx.lineWidth = s * 0.055;
-    ctx.beginPath();
-    ctx.arc(x, y, r * 0.66, Math.PI * 1.08, Math.PI * 1.38);
-    ctx.stroke();
     if (bomb.remote) {
-      ctx.fillStyle = Math.floor(now / 300) % 2 ? "#ff5a45" : "#7d1c0c";
+      ctx.fillStyle = Math.floor(now / 300) % 2 ? RED : RED_DARK;
       ctx.beginPath();
       ctx.arc(x, y - r - s * 0.1, s * 0.09, 0, 7);
       ctx.fill();
@@ -259,25 +268,27 @@ export class Painter {
     }
     const burnt = Math.max(0, Math.min(1, left / 2500));
     const [ex, ey] = [x + s * (0.06 + 0.14 * burnt), y - r - s * (0.06 + 0.1 * burnt)];
-    ctx.strokeStyle = "#e9dcc0";
+    ctx.strokeStyle = "#e8d3a8";
     ctx.beginPath();
     ctx.moveTo(x, y - r);
     ctx.lineTo(ex, ey);
     ctx.stroke();
-    ctx.fillStyle = "#ff7a2e";
-    ctx.beginPath();
-    ctx.arc(ex, ey, s * (this.#calm ? 0.09 : 0.08 + 0.03 * Math.sin(now / 30)), 0, 7);
-    ctx.fill();
-    ctx.fillStyle = "#ffe08a";
-    ctx.beginPath();
-    ctx.arc(ex, ey, s * 0.045, 0, 7);
-    ctx.fill();
+    const size = s * (this.#calm ? 0.16 : 0.15 + 0.03 * Math.sin(now / 30));
+    for (const [path, color] of SPARKS) this.#shape(ctx, path, color, ex, ey, size / 100);
+  }
+  #shape(ctx, path, color, x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = color;
+    ctx.fill(path);
+    ctx.restore();
   }
 
   /** All explosions of one layer after the other, so that they run into each other. */
   #flames(ctx, blasts, now) {
     const s = this.#size;
-    for (const [color, wide] of [["#f2622a", 0.84], ["#ffc53d", 0.56], ["#fff3c4", 0.26]]) {
+    for (const [color, wide] of [[FIRE, 0.84], [SUN, 0.56], [BONE, 0.26]]) {
       ctx.fillStyle = color;
       ctx.beginPath();
       for (const { x, y, reach, at } of blasts) {
@@ -323,7 +334,7 @@ export class Painter {
       ctx.rotate(this.#calm ? 0 : gone * 2.5);
     }
     ctx.scale(scale, scale);
-    ctx.fillStyle = "#0003";
+    ctx.fillStyle = SHADE;
     ctx.beginPath();
     ctx.ellipse(0, s * 0.1, s * 0.42, s * 0.14, 0, 0, 7);
     ctx.fill();
@@ -364,7 +375,7 @@ export class Painter {
       ctx.stroke();
       ctx.fill();
     }
-    if (names || s / this.ratio >= 38) this.#label(ctx, actor.name, x, y + s * 0.58, Math.max(10 * this.ratio, s * 0.2), actor.you ? "#ffd04d" : "#fff");
+    if (names || s / this.ratio >= 38) this.#label(ctx, actor.name, x, y + s * 0.58, Math.max(10 * this.ratio, s * 0.2), actor.you ? SUN : "#fff");
   }
   #label(ctx, text, x, y, size, color) {
     ctx.font = `700 ${size}px Schibsted, sans-serif`;
@@ -394,18 +405,18 @@ export class Painter {
     for (const { cell, soon } of scene.falling) {
       const [x, y] = middle(cell);
       const side = s * (0.45 + 0.5 * soon);
-      ctx.fillStyle = "#2b203a99";
+      ctx.fillStyle = `${DEEP}99`;
       ctx.fillRect(x - side / 2, y - side / 2, side, side);
     }
     scene.items.forEach((item, cell) => {
       if (!item) return;
       const [x, y] = middle(cell);
       const side = s * 0.74;
-      ctx.fillStyle = "#0003";
+      ctx.fillStyle = item === SKULL ? "#3d2068" : BONE_DARK;
       ctx.beginPath();
       ctx.roundRect(x - side / 2, y - side / 2 + s * 0.06, side, side, s * 0.14);
       ctx.fill();
-      ctx.fillStyle = item === SKULL ? "#6a3fa8" : "#f7f2e2";
+      ctx.fillStyle = item === SKULL ? "#6a3fa8" : BONE;
       ctx.beginPath();
       ctx.roundRect(x - side / 2, y - side / 2, side, side, s * 0.14);
       ctx.fill();
@@ -414,7 +425,7 @@ export class Painter {
     scene.cells.forEach((cell, at) => {
       if (cell !== BURNING) return;
       const [x, y] = middle(at);
-      ctx.fillStyle = "#f2622ab3";
+      ctx.fillStyle = `${FIRE}b3`;
       ctx.beginPath();
       ctx.roundRect(x - s * 0.46, y - s * 0.46, s * 0.92, s * 0.92, s * 0.1);
       ctx.fill();

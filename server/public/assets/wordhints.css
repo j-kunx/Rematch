@@ -136,6 +136,10 @@
   min-height: 0;
   overflow: auto;
 }
+#seats h1 {
+  font: 2rem/1.1 Bagel, sans-serif;
+  letter-spacing: normal;
+}
 #seats {
   display: grid;
   gap: 1rem;

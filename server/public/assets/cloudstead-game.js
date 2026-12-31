@@ -1,9 +1,10 @@
 import { bust } from "./character.js";
 import { createBoard } from "./cloudstead-board.js";
 import { createHud, el } from "./cloudstead-hud.js";
-import { CHARMS, SEATS } from "./cloudstead-look.js";
+import { CHARMS, SEA_LIGHT, SEATS } from "./cloudstead-look.js";
 import { hexVertices } from "./cloudstead-geometry.js";
-import { icon } from "./drawing.js";
+import { drawing, icon } from "./drawing.js";
+import { rays } from "./scene-parts.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
 
@@ -103,6 +104,13 @@ function showMoves(fresh, live) {
 }
 
 // --- Before and after ---
+/** Rays behind the winner, who stands at 48, 48. */
+function glory() {
+  const picture = drawing("0 0 480 96", rays(48, 60, 12, SEA_LIGHT));
+  picture.setAttribute("preserveAspectRatio", "xMinYMin slice");
+  picture.setAttribute("class", "rays");
+  return picture;
+}
 const nth = (n) => `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n] ?? "th"}`;
 function renderOverlay() {
   const { phase, rules, results } = state;
@@ -119,7 +127,7 @@ function renderOverlay() {
       ].filter(Boolean).map((text) => el("li", "", text)))));
   } else if (phase === "end") {
     const winner = results.find((one) => one.place === 1);
-    $("overlay").replaceChildren(el("div", "surface card", el("div", "winner", bust(winner.avatar)), el("h1", "", you(winner.id) ? "You win!" : `${winner.name} wins!`),
+    $("overlay").replaceChildren(el("div", "surface card", el("div", "winner", glory(), bust(winner.avatar)), el("h1", "", you(winner.id) ? "You win!" : `${winner.name} wins!`),
       el("ol", "", ...results.map((one) => {
         const parts = [[one.houses, "house", "houses"], [one.cities, "city", "cities"], [one.charms, "fallen star", "fallen stars"]].filter(([count]) => count).map(([count, single, more]) => `${count} ${count === 1 ? single : more}`);
         if (one.bonuses) parts.push(`${one.bonuses} bonus`);

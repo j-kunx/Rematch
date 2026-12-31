@@ -74,11 +74,11 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 // The curtain's lower edge, as wide as the page
 const curtain = drawing("0 0 1 1", `<defs><pattern id="folds" width="88" height="34" patternUnits="userSpaceOnUse">
-  <path d="M0 0h44v16a22 17 0 0 1-44 0z" fill="#a8541a"/><path d="M44 0h44v16a22 17 0 0 1-44 0z" fill="#8a4212"/></pattern></defs><rect width="100%" height="34" fill="url(#folds)"/>`);
+  <path d="M0 0h44v16a22 17 0 0 1-44 0z" fill="#ad4d14"/><path d="M44 0h44v16a22 17 0 0 1-44 0z" fill="#7d340a"/></pattern></defs><rect width="100%" height="34" fill="url(#folds)"/>`);
 curtain.removeAttribute("viewBox");
 $("curtain").append(curtain);
 
-const MEDAL_COLORS = [["#ffd04d", "#8a5f00"], ["#d5dae3", "#525a69"], ["#e39a63", "#6d3410"]];
+const MEDAL_COLORS = [["#ffd23f", "#7a5200"], ["#d5dae3", "#525a69"], ["#e39a63", "#6d3410"]];
 const medal = (place) => {
   const [color, edge] = MEDAL_COLORS[place];
   const picture = drawing("0 0 40 40", `<circle cx="20" cy="20" r="17" fill="${color}" stroke="${edge}" stroke-width="3"/><text x="20" y="28" fill="${edge}" text-anchor="middle" font-family="Bagel" font-size="22">${place + 1}</text>`);

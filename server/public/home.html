@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/assets/style.css" />
     <script src="/assets/home.js" type="module"></script>
   </head>
-  <body class="home">
+  <body class="hub home">
     <header>
       <a class="link" id="source" href="https://github.com/j-kunx/Rematch" rel="noreferrer">Source<span class="extra"> code</span></a>
       <button class="account" type="button" id="account" aria-haspopup="dialog" title="Change your name and character" hidden>
@@ -19,18 +19,20 @@
     <main>
       <p class="message" id="message" role="status"></p>
       <h1 class="logo">Rematch</h1>
-      <div class="start">
-        <button class="btn" type="button" id="create">Create a room</button>
-        <form id="join" autocomplete="off" novalidate>
-          <label for="room">Got a code?</label>
-          <input class="big" id="room" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD" aria-describedby="join-error" />
-          <button class="btn" type="submit">Join</button>
-        </form>
+      <div class="crowd" id="crowd"></div>
+      <div class="desk">
+        <div class="start">
+          <button class="btn" type="button" id="create">Create a room</button>
+          <form id="join" autocomplete="off" novalidate>
+            <label for="room">Got a code?</label>
+            <input class="big" id="room" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD" aria-describedby="join-error" />
+            <button class="btn" type="submit">Join</button>
+          </form>
+        </div>
+        <p class="error" id="create-error" role="alert"></p>
+        <p class="error" id="join-error" role="alert"></p>
       </div>
-      <p class="error" id="create-error" role="alert"></p>
-      <p class="error" id="join-error" role="alert"></p>
     </main>
-    <div class="crowd" id="crowd"></div>
 
     <dialog id="me" aria-labelledby="me-title">
       <form id="rename" autocomplete="off">

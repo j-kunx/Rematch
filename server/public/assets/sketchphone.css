@@ -1,7 +1,7 @@
 /* Books that go around. Colours, buttons and notices come from style.css. */
 .sketchphone {
   --good: #7ddb9a;
-  --paper: #fff6df;
+  --paper: #fff8ec;
   --pencil: #2f3036;
   --gap: 0.6rem;
   display: grid;
@@ -15,6 +15,20 @@
 }
 main {
   grid-area: main;
+}
+/* The album and the end. While people draw, the page stays grey so that it does not change how colours look. */
+.sketchphone:has(#album:not([hidden]), #end:not([hidden])) {
+  --page: #1c0c3f;
+  --panel: #3b2078;
+  --line: #7a5cc0;
+  --soft: #c9bce6;
+}
+.sketchphone:has(#album:not([hidden]), #end:not([hidden]))::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 0 50%;
+  background: #27124f;
 }
 
 /* Time and what to do */
@@ -200,7 +214,7 @@ canvas {
   opacity: 0.6;
 }
 #idea {
-  --key: #e9dcc0;
+  --key: #d9cfbe;
   position: absolute;
   top: 0.7rem;
   right: 0.7rem;
@@ -209,7 +223,7 @@ canvas {
   color: var(--pencil);
 }
 #idea:hover {
-  background: #dccba6;
+  background: #cbbfa9;
 }
 .write :is(.space, .toolbox),
 .draw .writing,
@@ -481,7 +495,7 @@ canvas {
   padding-bottom: 0.4rem;
 }
 .by small {
-  color: var(--soft);
+  color: #5b4a7d;
   font-size: 1rem;
 }
 .keep {

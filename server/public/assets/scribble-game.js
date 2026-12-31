@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { bust } from "./character.js";
-import { icon } from "./drawing.js";
+import { drawing, icon } from "./drawing.js";
+import { at, BONE, BONE_DARK, box, burst, curve, dot, pencil, rays, shape, STEEL, SUN, TONES } from "./scene-parts.js";
 import { COLORS, createCanvas, HEIGHT, WIDTH } from "./scribble-canvas.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
@@ -16,17 +17,37 @@ const setText = (element, text) => {
   if (element.textContent !== String(text)) element.textContent = text;
 };
 const ICONS = {
-  brush: '<path d="M4 20c4 0 6-1 6-4a3 3 0 0 0-6 0c0 2-1 3-2 3 .5.7 1 1 2 1zM9 13 19 3l2 2-10 10"/>',
-  // A tipped pail with its handle up, and paint running out over the rim
-  fill: '<g stroke-width="1.9" transform="rotate(24 11 13)"><path d="M4 9.5C4 0 18 0 18 9.5"/><path fill="currentColor" d="M4 10.5 5.6 21q5.4 1.6 10.8 0L18 10.5q-7 3.6-14 0z"/><ellipse cx="11" cy="9.5" rx="7" ry="2.3"/></g><path fill="currentColor" stroke-width="1.2" d="M20.8 14.5s1.8 3 1.8 4.6a1.8 1.8 0 0 1-3.6 0c0-1.6 1.8-4.6 1.8-4.6z"/>',
   undo: '<path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/>',
-  clear: '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15"/>',
-  like: '<path d="M7 11v10H3V11zM7 11l4-8c2 0 3 1 3 3l-1 4h6a2 2 0 0 1 2 2.5l-2 7A2 2 0 0 1 17 21H7"/>',
-  dislike: '<path d="M17 13V3h4v10zM17 13l-4 8c-2 0-3-1-3-3l1-4H5a2 2 0 0 1-2-2.5l2-7A2 2 0 0 1 7 3h10"/>',
   loud: '<path d="M11 5 6 9H2v6h4l5 4zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>',
   mute: '<path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>',
   pencil: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>',
 };
+
+// Things you can hold are flat shapes with a dark side. Signs, like undo and sound, stay lines.
+const TRIM = "#d99a12";
+const thumb = box(2, 10.5, 5, 11, SUN, 1.2) + shape("M8.5 11 12.5 2.5c2.5 0 3.5 1.6 3.2 3.6L15 9.5h5a2 2 0 0 1 2 2.5l-1.9 7.3a2.3 2.3 0 0 1-2.2 1.7H8.5z", BONE) + shape("M8.5 17.5h12.1l-.5 1.8a2.3 2.3 0 0 1-2.2 1.7H8.5z", BONE_DARK);
+const TOOLS = {
+  brush: `<g transform="rotate(45 12 12)">${box(9.5, -2.5, 5, 13, SUN, 2) + box(12.2, -1.5, 2.3, 12, TRIM, 1) + box(8.7, 10, 6.6, 4, STEEL) + shape("M8.7 14h6.6c.8 4-1 6.5-3.3 10-2.3-3.5-4.1-6-3.3-10z", BONE) + shape("M12.5 14h2.8c.8 4-1 6.5-3.3 10 .8-3.5 1-6 .5-10z", BONE_DARK)}</g>`,
+  // A tipped pail with its handle up, and paint running out over the rim
+  fill: `<g transform="rotate(24 11 13)">${curve("M4 9.5C4 0 18 0 18 9.5", STEEL, 1.9) + shape("M3 9.5h16L17.3 21.3q-6.3 2-12.6 0z", BONE) + shape("M12.5 9.5H19L17.3 21.3q-2.4.8-4.8 1z", BONE_DARK)}<ellipse cx="11" cy="9.5" rx="7" ry="2.3" fill="#141140" stroke="${BONE}" stroke-width="1.9"/></g>${shape("M20.8 13.5s2.4 3.6 2.4 5.6a2.4 2.4 0 0 1-4.8 0c0-2 2.4-5.6 2.4-5.6z", SUN)}`,
+  clear: box(8.5, 1.5, 7, 4, STEEL, 1.2) + box(3, 4, 18, 3.6, BONE, 1.2) + shape("M4.8 9h14.4l-1.2 13.5H6z", BONE) + shape("M13 9h6.2L18 22.5h-5z", BONE_DARK),
+  like: thumb,
+  dislike: `<g transform="rotate(180 12 12)">${thumb}</g>`,
+};
+const toolIcon = (name) => (TOOLS[name] ? drawing("0 0 24 24", TOOLS[name]) : icon(ICONS[name]));
+
+// --- Pictures behind the words, 800 by 600 like the board. They keep the middle free. ---
+const [GROUND, LIGHT] = TONES.scribble;
+const LOOPS = "M-60 440C60 300 150 330 140 430S40 540 110 380 300 420 330 500 270 610 370 480 520 440 606 520";
+const SCENES = {
+  round: () => curve(LOOPS, GROUND, 26) + at(606, 520, 42, pencil(), 1.5) + at(110, 110, 0, burst(52, 9, 0.5, SUN)) + dot(690, 90, 26, LIGHT),
+  end: () => rays(400, 330, 12, "#2a2573") + at(70, 540, -28, pencil(SUN, TRIM), 1.2) + at(730, 540, 28, pencil(), 1.2),
+};
+function picture(name) {
+  const svg = drawing("0 0 800 600", SCENES[name]());
+  svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
+  return el("div", "art", svg);
+}
 
 const socket = io({ path: "/scribble/socket.io", transports: ["websocket"] });
 const canvas = createCanvas($("canvas"));
@@ -156,7 +177,7 @@ for (const [name, label, key, action] of [
   ["brush", "Brush", "B", () => setTool("brush")], ["fill", "Fill", "F", () => setTool("fill")],
   ["undo", "Undo", "U", undo], ["clear", "Clear", "C", clear],
 ]) {
-  const button = el("button", "key", icon(ICONS[name]));
+  const button = el("button", "key", toolIcon(name));
   button.type = "button";
   button.title = `${label} (${key})`;
   button.setAttribute("aria-label", label);
@@ -350,7 +371,7 @@ function podium() {
 }
 function overlayContent() {
   const { phase, drawer, choices, result, word, round, you } = state;
-  if (phase === "round") return [el("h1", "", `Round ${round}`)];
+  if (phase === "round") return [picture("round"), el("h1", "", `Round ${round}`)];
   if (phase === "choosing" && drawer === you && choices) {
     const buttons = choices.map((choice, i) => {
       const button = el("button", "", choice);
@@ -371,7 +392,7 @@ function overlayContent() {
       el("ul", "gains", ...points.map(([player, n]) => el("li", n ? "some" : "", el("span", "", player.name), el("b", "", n ? `+${n}` : "0")))),
     ];
   }
-  if (phase === "end") return podium();
+  if (phase === "end") return [picture("end"), ...podium()];
   return [];
 }
 let overlayShown;
@@ -416,7 +437,7 @@ function render(old) {
 }
 
 for (const [id, good] of [["like", true], ["dislike", false]]) {
-  $(id).append(icon(ICONS[id]));
+  $(id).append(toolIcon(id));
   $(id).addEventListener("click", () => {
     socket.emit("rate", good);
     $("rate").hidden = true;
@@ -432,6 +453,10 @@ $("sound").addEventListener("click", () => {
   renderSound();
 });
 renderSound();
+// One loose line across the page, as in the game's banner
+const page = drawing("0 0 1440 800", curve("M-80 620C80 380 260 400 240 600S60 780 190 480 560 560 620 700 480 900 700 660 1010 560 1060 700 960 900 1130 520 1360 330 1540 420", "#211c63", 44));
+page.setAttribute("preserveAspectRatio", "xMidYMid slice");
+$("ground").append(page);
 
 // --- Connection ---
 socket.on("state", (next) => {

@@ -13,6 +13,8 @@ import stadtlandfluss from "./stadtlandfluss-lobby.js";
 import typerace from "./typerace-lobby.js";
 import cloudstead from "./cloudstead-lobby.js";
 import turf from "./turf-lobby.js";
+import posterguess from "./posterguess-lobby.js";
+import crosswired from "./crosswired-lobby.js";
 
 // --- GeoBingo ---
 const COUNTRIES =
@@ -470,6 +472,6 @@ function poker(act) {
 }
 
 const lobbies = { geobingo, scribble, beatguess, fuse, golf, wordhints, geoduel, luegen, poker,
-  curves, blast, tanks, sketchphone, punchline, imposter, lastcard, stadtlandfluss, typerace, cloudstead, turf };
+  curves, blast, tanks, sketchphone, punchline, imposter, lastcard, stadtlandfluss, typerace, cloudstead, turf, posterguess, crosswired };
 /** Builds a game's settings. `act` runs a host action and tells whether it worked. */
 export const lobbyFor = (game, act, site) => lobbies[game](act, site);

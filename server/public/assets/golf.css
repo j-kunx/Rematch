@@ -1,5 +1,10 @@
-/* Mini golf. Colours, buttons and dialogs come from style.css. */
+/* Mini golf. Buttons and dialogs come from style.css, the blues from TONES.golf in scene-parts.js. */
 .golf {
+  --page: #05263c;
+  --panel: #0c3450;
+  --soft: #b9d3e4;
+  --line: #4f7f9c;
+  --edge: 0 2px 0 #05263c, 1px 0 0 #05263c, -1px 0 0 #05263c, 0 -1px 0 #05263c; /* Keeps text readable on the picture */
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -20,7 +25,7 @@
   position: absolute;
   top: 0.7rem;
   border-radius: 12px;
-  background: #26272be0;
+  background: #05263ce6;
 }
 #info {
   left: 0.7rem;
@@ -128,7 +133,7 @@
   font-size: 0.85rem;
   font-weight: 700;
   line-height: 1.2;
-  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+  text-shadow: var(--edge);
 }
 .tag > span {
   width: 2.2rem;
@@ -142,7 +147,7 @@
   width: min(92%, 40rem);
   font: 2.6rem/1.1 Bagel, sans-serif;
   text-align: center;
-  text-shadow: 0 3px 0 #0008;
+  text-shadow: var(--edge), 0 4px 0 #05263c;
   opacity: 0;
   transform: translate(-50%, 0);
   pointer-events: none;
@@ -150,7 +155,7 @@
 #callout small {
   display: block;
   margin-top: 0.3rem;
-  color: #ffd04d;
+  color: #ffd23f;
   font-size: 0.6em;
 }
 #callout.show {
@@ -175,7 +180,7 @@
   width: 18rem;
   padding: 0.6rem 0.9rem 0.8rem;
   border-radius: 12px;
-  background: #26272be0;
+  background: #05263ce6;
   pointer-events: none;
 }
 #me {
@@ -197,7 +202,7 @@
 .strength i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #7ee08a, #ffd04d 50%, #ff4a3d);
+  background: linear-gradient(90deg, #7ee08a 30%, #ffd23f 30% 60%, #ff8a3c 60% 85%, #f0452a 85%);
 }
 #tools {
   position: absolute;
@@ -213,7 +218,7 @@
   font-size: 1.15rem;
   font-weight: 750;
   text-align: center;
-  text-shadow: 0 1px 4px #000c, 0 0 2px #000c;
+  text-shadow: var(--edge);
 }
 #hint:empty {
   display: none;
@@ -221,7 +226,7 @@
 #tools .buttons {
   display: flex;
   border-radius: 12px;
-  background: #26272be0;
+  background: #05263ce6;
   overflow: hidden;
   pointer-events: auto;
 }
@@ -249,8 +254,8 @@
   cursor: default;
 }
 #tools button[aria-pressed="true"] {
-  background: #ffd04d;
-  color: #26272b;
+  background: #ffd23f;
+  color: #05263c;
 }
 kbd {
   min-width: 1.5rem;
@@ -264,7 +269,7 @@ kbd {
 #keys {
   min-height: 1.2rem;
   font-size: 0.85rem;
-  text-shadow: 0 1px 3px #000c;
+  text-shadow: var(--edge);
 }
 #sound svg {
   width: 1.3rem;
@@ -311,7 +316,7 @@ kbd {
 #bar {
   display: block;
   height: 100%;
-  background: #ffd04d;
+  background: #ffd23f;
   transform-origin: 0 50%;
 }
 .onward .count {
@@ -330,7 +335,7 @@ kbd {
   justify-items: center;
   gap: 0.8rem;
   padding: 1rem;
-  background: #17181bd9;
+  background: radial-gradient(circle at 50% 42%, #0f4a70 min(46vw, 23rem), #0000 calc(min(46vw, 23rem) + 1px)) fixed, var(--page);
   overflow: auto;
 }
 #overlay h1 {

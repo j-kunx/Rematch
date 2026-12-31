@@ -5,7 +5,7 @@ export const groups = { action: "Action", words: "Words and quiz", draw: "Draw a
 export const games = {
   geobingo: {
     group: "words",
-    short: "Hunt for things in Street View",
+    short: "Find things in Street View",
     name: "Geo Bingo",
     about: "Everyone hunts for the same things in Street View. Then you vote on what counts.",
   },
@@ -20,6 +20,18 @@ export const games = {
     short: "Name the song first",
     name: "Beat Guess",
     about: "A hit starts to play. Type the title before everyone else does, and name the artist for extra points.",
+  },
+  posterguess: {
+    group: "words",
+    short: "Name the blurred poster",
+    name: "Poster Guess",
+    about: "A poster starts out very blurred and slowly gets clearer. Type the name of the movie, series or anime before everyone else does.",
+  },
+  crosswired: {
+    group: "action",
+    short: "Blind, deaf, mute, one bomb",
+    name: "Crosswired",
+    about: "One of you is blind, one is deaf and one is mute, and together you defuse a bomb. For 3 to 6 players, with voice chat in the game.",
   },
   fuse: {
     group: "words",
@@ -59,9 +71,9 @@ export const games = {
   },
   curves: {
     group: "action",
-    short: "Do not hit a line",
+    short: "Eat, grow, cut them off",
     name: "Curves",
-    about: "Your line never stops growing. Steer it around everyone else's, grab power-ups, and be the last one who has not crashed.",
+    about: "Steer a hungry snake, eat to grow, and make the others crash into you. Whoever crashes becomes food. The longest snake wins, alone or in teams.",
   },
   turf: {
     group: "action",
@@ -71,7 +83,7 @@ export const games = {
   },
   blast: {
     group: "action",
-    short: "Bombs, crates and power-ups",
+    short: "Bombs, crates, power-ups",
     name: "Blast",
     about: "Drop bombs, blow up crates and collect what is inside. The last one standing wins, and the arena shrinks.",
   },
@@ -83,7 +95,7 @@ export const games = {
   },
   sketchphone: {
     group: "draw",
-    short: "Telephone, but with drawings",
+    short: "Telephone with drawings",
     name: "Sketch Phone",
     about: "Write a sentence, draw what someone else wrote, describe what someone else drew. In the end you see what became of it.",
   },

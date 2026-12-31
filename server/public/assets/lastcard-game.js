@@ -364,7 +364,7 @@ function rulesInPlay() {
   ].filter(Boolean);
 }
 function resultRow({ id, name, avatar, place: rank, cards: left, gained, points }) {
-  const item = el("li", id === state.you ? "you" : "", el("b", "rank", rank), el("span", "face", bust(avatar)), el("span", "name", name));
+  const item = el("li", `${id === state.you ? "you" : ""} ${rank === 1 ? "best" : ""}`, el("b", "rank", rank), el("span", "face", bust(avatar)), el("span", "name", name));
   if (scored()) item.append(el("span", "gained", gained ? `+${gained}` : ""), el("b", "points", points));
   else if (left) item.append(el("span", "gained", `${cards(left)} left`));
   return item;

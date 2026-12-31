@@ -21,8 +21,8 @@ export type Deps<S> = {
   wins(id: string): number;
   /** Counts a won game. The lobby shows it as points. */
   won(id: string): void;
-  /** Sends an event to every open page of one person. */
-  send(id: string, event: string, data?: unknown): void;
+  /** Sends an event to every open page of one person. `live` ones, such as voices, are skipped for pages that cannot keep up. */
+  send(id: string, event: string, data?: unknown, live?: boolean): void;
   /** The game is over by itself, after the result was shown. Everyone goes back to the lobby. */
   ended(): void;
 };
@@ -62,8 +62,12 @@ export type GameModule<S extends object> = {
   maxMessage?: number;
   /** Most messages from one page in 5 seconds. */
   rate?: number;
-  create(deps: Deps<S>): Playing;
+  /** `seen` belongs to the room and outlasts the game, to keep songs or pictures from coming twice. */
+  create(deps: Deps<S>, seen: Set<unknown>): Playing;
 };
+
+/** Messages that may wait for a slow page before live ones are skipped. */
+const MAX_WAITING = 60;
 
 /** Connects a game to the site: its sockets, who plays where, and the games won. */
 export function attachGame<S extends object>(
@@ -72,6 +76,7 @@ export function attachGame<S extends object>(
   type Running = { game: Playing; people: Set<string> };
   const games = new Map<string, Running>();
   const wins = new Map<string, Record<string, number>>();
+  const seen = new Map<string, Set<unknown>>();
   const sockets = new Map<string, Set<Socket>>();
   const codes = new Map<string, string>();
   const limiter = new RateLimiter(module.rate ?? 200, 5000);
@@ -88,8 +93,12 @@ export function attachGame<S extends object>(
     },
   });
 
-  const emit = (id: string, event: string, data?: unknown) => {
-    for (const socket of sockets.get(id) ?? []) data === undefined ? socket.emit(event) : socket.emit(event, data);
+  const emit = (id: string, event: string, data?: unknown, live = false) => {
+    for (const socket of sockets.get(id) ?? []) {
+      // Late voices are useless, and would pile up in memory.
+      if (live && socket.conn["writeBuffer"].length > MAX_WAITING) continue;
+      data === undefined ? socket.emit(event) : socket.emit(event, data);
+    }
   };
   const gameOf = (id: string) => games.get(codes.get(id) ?? "")?.game;
 
@@ -160,6 +169,7 @@ export function attachGame<S extends object>(
       }
       const won = wins.get(code) ?? {};
       wins.set(code, won);
+      if (!seen.has(code)) seen.set(code, new Set());
       const game = module.create({
         people: all, host, language, settings: structuredClone(settings), teams: sides,
         wins: (id) => won[id] ?? 0,
@@ -170,7 +180,7 @@ export function attachGame<S extends object>(
           stop(code);
           room.ended(code);
         },
-      });
+      }, seen.get(code)!);
       games.set(code, { game, people: new Set(all.map(({ id }) => id)) });
       for (const { id } of all) if (sockets.has(id)) game.setOnline(id, true);
     },
@@ -193,6 +203,7 @@ export function attachGame<S extends object>(
     closeRoom(code: string): void {
       stop(code);
       wins.delete(code);
+      seen.delete(code);
     },
     disconnect(id: string): void {
       for (const socket of [...(sockets.get(id) ?? [])]) socket.disconnect(true);

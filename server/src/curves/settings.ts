@@ -1,24 +1,31 @@
 import { z } from "zod";
 
-export const SPEEDS = ["slow", "normal", "fast"] as const;
-export const AMOUNTS = ["off", "few", "many"] as const;
+/** Units per second. */
+export const SPEEDS = { slow: 9, normal: 11.5, fast: 14.5 } as const;
+/** How large the arena is compared to the usual one. */
+export const SIZES = { small: 0.75, normal: 1, large: 1.35 } as const;
 
 export type CurvesSettings = {
-  speed: (typeof SPEEDS)[number];
-  powerups: (typeof AMOUNTS)[number];
-  /** Points that end the game, with a lead of 2. 0: depends on how many play. */
-  target: number;
-  /** 0: everyone plays for themselves. */
-  teams: 0 | 2 | 3 | 4;
+  minutes: number;
+  speed: keyof typeof SPEEDS;
+  size: keyof typeof SIZES;
+  /** Snakes that the computer steers. */
+  bots: number;
+  /** Whether people come back after a crash. If not, the last side wins. */
+  comeback: boolean;
+  /** 0: everyone alone. */
+  teams: number;
 };
 
-export const defaultCurves = (): CurvesSettings => ({ speed: "normal", powerups: "few", target: 0, teams: 0 });
+export const defaultCurves = (): CurvesSettings => ({ minutes: 4, speed: "normal", size: "normal", bots: 6, comeback: true, teams: 0 });
 
 const schema = z.strictObject({
-  speed: z.enum(SPEEDS),
-  powerups: z.enum(AMOUNTS),
-  target: z.int().min(0).max(200),
-  teams: z.union([z.literal(0), z.literal(2), z.literal(3), z.literal(4)]),
+  minutes: z.int().min(1).max(15),
+  speed: z.enum(["slow", "normal", "fast"]),
+  size: z.enum(["small", "normal", "large"]),
+  bots: z.int().min(0).max(15),
+  comeback: z.boolean(),
+  teams: z.literal([0, 2, 3, 4]),
 }).partial();
 
 /** Changes some settings. Returns a message if that did not work. */

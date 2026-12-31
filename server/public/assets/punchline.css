@@ -1,12 +1,25 @@
 /* The game with the funny answers. Colours, buttons and notices come from style.css. */
 .punchline {
-  --yellow: #ffd04d;
+  --yellow: #ffd23f;
   --blue: #7cc9e6;
-  --paper: #fff6df;
+  --paper: #fff8ec;
+  --page: #301304;
+  --panel: #5c2a0f;
+  --line: #a4683f;
+  --soft: #e0c6b3;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
   height: 100dvh;
   overflow: hidden;
+}
+/* The light on the stage */
+.punchline::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: #431c08;
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
 }
 #curtain svg {
   height: 34px;
@@ -203,7 +216,7 @@
   gap: 0.8rem 1rem;
 }
 .stock {
-  --edge: #1d1e21;
+  --edge: #1c0a02;
   background: var(--panel);
   color: var(--ink);
 }

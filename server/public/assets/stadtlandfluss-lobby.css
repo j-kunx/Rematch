@@ -20,7 +20,7 @@
 .slf-chips li,
 .slf-chips [aria-pressed="true"],
 .slf-letters [aria-pressed="true"] {
-  background: #1b7a8c;
+  background: #10768f;
   color: #fff;
 }
 .slf-chips button:not([aria-pressed="true"], :disabled):hover {

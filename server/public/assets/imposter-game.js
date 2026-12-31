@@ -89,9 +89,9 @@ const CHECK = '<path d="m5 13 5 5L19 7"/>';
 /** A character in the hat that only imposters wear. */
 const disguised = (avatar) => {
   const face = el("span", "disguised", bust(avatar), drawing("0 0 200 120", `
-    <path d="M52 74C50 34 60 12 76 12c10 0 16 8 24 8s14-8 24-8c16 0 26 22 24 62z" fill="#2f3540"/>
-    <path d="M51 58q49 14 98 0l1 18q-50 14-100 0z" fill="#d23a22"/>
-    <path d="M12 72c20 12 156 12 176 0 6 14-30 30-88 30S6 86 12 72z" fill="#1d2129"/>`));
+    <path d="M52 74C50 34 60 12 76 12c10 0 16 8 24 8s14-8 24-8c16 0 26 22 24 62z" fill="#33415c"/>
+    <path d="M51 58q49 14 98 0l1 18q-50 14-100 0z" fill="#f0452a"/>
+    <path d="M12 72c20 12 156 12 176 0 6 14-30 30-88 30S6 86 12 72z" fill="#1f1f26"/>`));
   return face;
 };
 

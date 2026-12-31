@@ -1,9 +1,9 @@
-import { drawSvg } from "./blast-draw.js";
 import { bust } from "./character.js";
 import { icon } from "./drawing.js";
 import { TEAMS } from "./lobby-parts.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
+import { drawBit, drawFlash, drawHead, drawTrail, Ground, setDetail } from "./turf-draw.js";
 import { Land } from "./turf-land.js";
 import { ANGLE, cellAt, PLACE, step, TICK } from "./turf-rules.js";
 
@@ -28,16 +28,12 @@ const COLORS = [
 ];
 const TEAM_COLORS = ["#ff5a45", "#4d9bff", "#ffd04d", "#5fd068"];
 const colorOf = (side) => (state?.teams ? TEAM_COLORS[side - 1] : COLORS[(side - 1) % COLORS.length]) ?? "#9aa5bd";
-/** A lighter colour above 0, a darker one below. */
-const mix = (color, shade) => {
-  const to = shade > 0 ? 255 : 0;
-  return `rgb(${[1, 3, 5].map((at) => Math.round(parseInt(color.slice(at, at + 2), 16) * (1 - Math.abs(shade)) + to * Math.abs(shade)))})`;
-};
 
 const socket = io({ path: "/turf/socket.io", transports: ["websocket"] });
 let state;
 let field; // The last "land" message
 let land;
+let ground; // Its picture
 let newest = 0; // The newest tick from the server
 const me = () => state?.people.find(({ id }) => id === state.you);
 const inSlot = (slot) => state?.people.find((person) => person.slot === slot);
@@ -192,7 +188,8 @@ socket.on("land", (next) => {
   pending = [];
   sentGoal = undefined;
   hear(performance.now(), next.tick);
-  land = new Land(next.radius, colorOf);
+  land = new Land(next.radius);
+  ground = new Ground(next.radius, colorOf);
   land.set(next.cells);
   views.clear();
   takeActors(next.actors);
@@ -215,7 +212,8 @@ socket.on("tick", ([tick, early, actors, cells, events]) => {
     hear(performance.now(), tick);
   }
   adjust(early);
-  land.set(cells);
+  const changed = land.set(cells);
+  if (changed) ground.change(changed);
   for (const event of events) onEvent(event, cells);
   takeActors(actors);
   // What is already in the goal from the server. The last one stays until the next.
@@ -236,8 +234,10 @@ function onEvent([type, slot, ...rest], cells) {
   const mine = me();
   if (type === "take") {
     const [count] = rest;
+    const side = inSlot(slot)?.side;
+    const shape = count > 25 && side ? land.shapeOf(cells, side) : undefined;
+    if (shape) flashes.push({ side, shape, strength: slot === mine?.slot ? 0.6 : 0.3, at: performance.now() });
     if (slot !== mine?.slot) return;
-    if (count > 25) flashes.push({ side: mine.side, cells, at: performance.now() });
     play(count > 250 ? "right" : "pass");
     return;
   }
@@ -247,7 +247,7 @@ function onEvent([type, slot, ...rest], cells) {
   if (view?.shown && person && !calm.matches) {
     for (let i = 0; i < 18; i++) {
       const [angle, speed] = [Math.random() * 7, 4 + Math.random() * 12];
-      bits.push({ x: view.shown.x, y: view.shown.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, color: colorOf(person.side), size: 0.4 + Math.random() * 0.6, at: performance.now() });
+      bits.push({ x: view.shown.x, y: view.shown.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, color: colorOf(person.side), size: 0.25 + Math.random() * 0.45, at: performance.now() });
     }
   }
   views.delete(slot);
@@ -278,24 +278,18 @@ const ctx = $("view").getContext("2d");
 const map = $("map").getContext("2d");
 const camera = { x: 0, y: 0, scale: 20 };
 let ratio = 1;
-const sprites = new Map();
-/** A character on its own canvas. */
-function spriteOf(avatar) {
-  const key = String(avatar);
-  if (!sprites.has(key)) {
-    const canvas = Object.assign(document.createElement("canvas"), { width: 160, height: 160 });
-    const paint = canvas.getContext("2d");
-    paint.scale(0.8, 0.8);
-    for (const part of bust(avatar).children) drawSvg(paint, part);
-    sprites.set(key, canvas);
-  }
-  return sprites.get(key);
-}
+let detail = 20; // Pixels of the canvas for one cell while playing. A whole number, so that the land stays sharp
+/** Everyone sees the same amount of land, whatever the shape of their screen. */
+const usualScale = () => detail / ratio;
+const isOver = () => state?.phase === "over" || state?.phase === "end";
 
 function fit() {
   ratio = Math.min(2, devicePixelRatio || 1);
   $("view").width = Math.round(innerWidth * ratio);
   $("view").height = Math.round(innerHeight * ratio);
+  detail = Math.max(8, Math.round((Math.sqrt(innerWidth * innerHeight) / 46) * ratio));
+  setDetail(detail);
+  if (!isOver()) camera.scale = usualScale();
   $("map").width = $("map").height = Math.round($("map").clientWidth * ratio);
 }
 addEventListener("resize", fit);
@@ -309,54 +303,25 @@ function followed() {
     .sort((a, b) => (b.side === mine.side) - (a.side === mine.side) || land.counts[b.side] - land.counts[a.side] || a.slot - b.slot)[0];
   return best && views.get(best.slot);
 }
+/** With the whole arena on the screen. */
+const wholeScale = () => Math.min(innerWidth, innerHeight) / (field.radius * 2 + 6);
 function moveCamera(passed) {
-  const all = state.phase === "over" || state.phase === "end";
-  // Everyone sees the same amount of land, whatever the shape of their screen
-  const scale = all ? Math.min(innerWidth, innerHeight) / (field.radius * 2 + 6) : Math.sqrt(innerWidth * innerHeight) / 46;
+  const all = isOver();
+  const scale = all ? wholeScale() : usualScale();
   const target = all ? { x: 0, y: 0 } : followed()?.shown;
   const mine = views.get(me()?.slot);
   const soft = (time) => 1 - Math.exp(-passed / time);
-  camera.scale += (scale - camera.scale) * soft(350);
+  camera.scale = all ? camera.scale + (scale - camera.scale) * soft(350) : scale;
   if (!target) return;
   const close = !all && mine?.shown === target && Math.hypot(target.x - camera.x, target.y - camera.y) < 8;
   camera.x += (target.x - camera.x) * soft(close ? 60 : 350);
   camera.y += (target.y - camera.y) * soft(close ? 60 : 350);
 }
 
-function drawTrail(points, color) {
-  ctx.beginPath();
-  for (const { x, y } of points) ctx.lineTo(x, y);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.5;
-  ctx.globalAlpha = 0.72;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-}
-function drawHead(person, view, now) {
-  const { x, y } = view.shown;
-  const color = colorOf(person.side);
-  const grown = calm.matches ? 1 : Math.min(1, (now - view.born) / 250);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(grown, grown);
-  ctx.beginPath();
-  ctx.ellipse(0, 1.15, 1.3, 0.5, 0, 0, 7);
-  ctx.fillStyle = "#0005";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(0, 0, 1.35, 0, 7);
-  ctx.fillStyle = mix(color, -0.35);
-  ctx.fill();
-  ctx.strokeStyle = person.id === state.you ? "#fff" : mix(color, 0.35);
-  ctx.lineWidth = 0.25;
-  ctx.stroke();
-  ctx.drawImage(spriteOf(person.avatar), -1.6, -2.15, 3.2, 3.2);
-  ctx.restore();
-}
 /** Names have the same size on every screen, so they are drawn without the camera. */
 function drawName(person, view) {
   const x = innerWidth / 2 + (view.shown.x - camera.x) * camera.scale;
-  const y = innerHeight / 2 + (view.shown.y - camera.y - 2.5) * camera.scale;
+  const y = innerHeight / 2 + (view.shown.y - camera.y - 2.7) * camera.scale;
   const name = person.name.length > 14 ? `${person.name.slice(0, 13)}…` : person.name;
   ctx.font = "700 14px Schibsted, sans-serif";
   ctx.textAlign = "center";
@@ -367,62 +332,29 @@ function drawName(person, view) {
   ctx.fillText(name, x, y);
 }
 
-function drawFloor() {
-  const { radius } = field;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, 7);
-  ctx.fillStyle = "#3a3d45";
-  ctx.fill();
-  // Lines, so that one can see how fast one is
+/** Whether a box is on the screen, in cells. */
+function seen(left, top, right, bottom) {
   const [w, h] = [innerWidth / 2 / camera.scale, innerHeight / 2 / camera.scale];
-  ctx.save();
-  ctx.clip();
-  ctx.beginPath();
-  for (let x = Math.ceil((camera.x - w) / 5) * 5; x < camera.x + w; x += 5) {
-    ctx.moveTo(x, camera.y - h);
-    ctx.lineTo(x, camera.y + h);
-  }
-  for (let y = Math.ceil((camera.y - h) / 5) * 5; y < camera.y + h; y += 5) {
-    ctx.moveTo(camera.x - w, y);
-    ctx.lineTo(camera.x + w, y);
-  }
-  ctx.strokeStyle = "#444750";
-  ctx.lineWidth = 0.15;
-  ctx.stroke();
-  const start = -land.width / 2;
-  ctx.drawImage(land.canvas, start, start, land.width, land.width);
-  ctx.restore();
-  ctx.beginPath();
-  ctx.arc(0, 0, radius + 0.35, 0, 7);
-  ctx.strokeStyle = "#a9acb6";
-  ctx.lineWidth = 0.7;
-  ctx.stroke();
+  return right > camera.x - w && left < camera.x + w && bottom > camera.y - h && top < camera.y + h;
 }
 function drawFlashes(now) {
-  flashes = flashes.filter(({ at }) => now - at < 450);
-  for (const { side, cells, at } of flashes) {
-    ctx.beginPath();
-    let cell = 0;
-    for (let i = 0; i < cells.length; i += 3) {
-      cell += cells[i + 1];
-      if (cells[i] === side) ctx.rect((cell % land.width) - land.width / 2, Math.floor(cell / land.width) - land.width / 2, cells[i + 2], 1);
-      cell += cells[i + 2];
-    }
-    ctx.fillStyle = `rgb(255 255 255 / ${0.45 * (1 - (now - at) / 450)})`;
-    ctx.fill();
+  flashes = flashes.filter(({ at }) => now - at < FLASH);
+  for (const { side, shape, strength, at } of flashes) {
+    if (seen(...shape.box)) drawFlash(ctx, shape, colorOf(side), Math.max(0, now - at) / FLASH, strength);
   }
 }
 function drawBits(now) {
   bits = bits.filter(({ at }) => now - at < 700);
   for (const { x, y, vx, vy, color, size, at } of bits) {
-    const age = (now - at) / 1000;
-    ctx.globalAlpha = 1 - age / 0.7;
-    ctx.fillStyle = color;
-    ctx.fillRect(x + vx * age - size / 2, y + vy * age - size / 2, size, size);
+    const age = Math.max(0, now - at) / 700;
+    // Fast at first, then slower
+    const way = 0.7 * (1 - (1 - age) ** 2) * 0.7;
+    drawBit(ctx, { x: x + vx * way, y: y + vy * way, color, size }, 1 - age);
   }
-  ctx.globalAlpha = 1;
 }
 
+/** How long new land lights up. */
+const FLASH = 600;
 let last = 0;
 let mapAt = 0;
 function draw(now) {
@@ -436,6 +368,7 @@ function draw(now) {
     const way = wayOf(slot, view, time);
     const at = way.at(-1);
     for (const axis of ["x", "y"]) view.off[axis] *= Math.exp(-passed / 80);
+    view.heading = at.angle;
     view.shown = { x: at.x + view.off.x, y: at.y + view.off.y };
     const side = inSlot(slot)?.side;
     if (!side) continue;
@@ -443,22 +376,28 @@ function draw(now) {
     const outside = way.map(({ x, y }) => land.cells[cellAt(field.radius, x, y)] !== side);
     const home = view.trail.length ? outside.indexOf(false, 1) : -1;
     const next = way.map((point, i) => ({ x: point.x + (view.off.x * i) / (way.length - 1 || 1), y: point.y + (view.off.y * i) / (way.length - 1 || 1) }));
-    if (view.trail.length || outside.at(-1)) trails.push([[...view.trail, ...(home < 0 ? next : next.slice(0, home + 1))], mix(colorOf(side), 0.3)]);
+    if (view.trail.length || outside.at(-1)) trails.push([[...view.trail, ...(home < 0 ? next : next.slice(0, home + 1))], colorOf(side)]);
   }
   moveCamera(passed);
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, innerWidth, innerHeight);
-  ctx.translate(innerWidth / 2, innerHeight / 2);
-  ctx.scale(camera.scale, camera.scale);
-  ctx.translate(-camera.x, -camera.y);
+  // The land moves by whole pixels, and everything else with it.
+  const scale = camera.scale * ratio;
+  const middleX = Math.round(ctx.canvas.width / 2 - camera.x * scale);
+  const middleY = Math.round(ctx.canvas.height / 2 - camera.y * scale);
+  ground.draw(ctx, land.shapes(), scale, middleX, middleY, isOver(), wholeScale() * ratio);
+  ctx.setTransform(scale, 0, 0, scale, middleX, middleY);
   ctx.lineCap = ctx.lineJoin = "round";
-  drawFloor();
   drawFlashes(now);
-  for (const [points, color] of trails) drawTrail(points, color);
+  for (const [points, color] of trails) drawTrail(ctx, points, color, seen);
   const people = state.people.filter(({ slot }) => views.get(slot)?.shown);
   // Whoever is further down is in front
   people.sort((a, b) => views.get(a.slot).shown.y - views.get(b.slot).shown.y);
-  for (const person of people) drawHead(person, views.get(person.slot), now);
+  for (const { id, slot, side, avatar } of people) {
+    const { shown: { x, y }, heading, born } = views.get(slot);
+    if (!seen(x - 3, y - 3, x + 3, y + 3)) continue;
+    drawHead(ctx, { x, y, avatar, color: colorOf(side), angle: heading, mine: id === state.you, grown: calm.matches ? 1 : Math.min(1, (now - born) / 250) });
+  }
   drawBits(now);
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   for (const person of people) if (person.id !== state.you || state.phase === "ready") drawName(person, views.get(person.slot));
@@ -490,9 +429,18 @@ function drawMap(people) {
   map.setTransform(scale, 0, 0, scale, width / 2, width / 2);
   map.beginPath();
   map.arc(0, 0, field.radius, 0, 7);
-  map.fillStyle = "#3a3d45";
+  map.fillStyle = "#24262c";
   map.fill();
-  map.drawImage(land.canvas, -land.width / 2, -land.width / 2, land.width, land.width);
+  map.save();
+  map.clip();
+  for (const [side, { path }] of land.shapes()) {
+    map.fillStyle = colorOf(side);
+    map.fill(path);
+  }
+  map.restore();
+  map.strokeStyle = "#8b909c";
+  map.lineWidth = (1.5 * ratio) / scale;
+  map.stroke();
   for (const { id, slot, side } of people) {
     const { x, y } = views.get(slot).shown;
     const mine = id === state.you;

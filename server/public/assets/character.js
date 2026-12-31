@@ -5,7 +5,7 @@ import { drawing, icon } from "./drawing.js";
 // The server checks them against PARTS in src/session.ts, so both need the same counts.
 
 // Skin, shade, and a second colour for hair
-const colors = [
+export const colors = [
   ["#a8dc4f", "#7fb52f", "#ff7fb6"],
   ["#74c7f5", "#469fd2", "#ffd04d"],
   ["#c3a4fa", "#9a78dc", "#a8ec5c"],
@@ -80,7 +80,7 @@ const eyes = [
   () => [76, 124].map((x) => `<ellipse cx="${x}" cy="88" rx="21" ry="17" fill="#ffe14d"/><ellipse cx="${x}" cy="88" rx="4.5" ry="15" fill="${INK}"/>`).join(""),
 ];
 
-const hairs = [
+export const hairs = [
   // Antennae
   (c, skin) => line("M82 54C80 36 72 28 62 22M118 54c2-18 12-24 22-36", 6, skin) + dot(60, 20, 11, c) + dot(142, 17, 11, c),
   // Fried egg

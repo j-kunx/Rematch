@@ -9,13 +9,15 @@ People meet in a room with a 4-letter code. The host picks a game, guests can pr
 | Geo Bingo | `/geobingo/` | Modified copy of [GeoBingo.io](https://github.com/s0er3n/GeoBingo.io), in this repository |
 | Scribble | `/scribble/` | Written for this site, with the rules of [skribbl.io](https://skribbl.io/) |
 | Beat Guess | `/beatguess/` | Written for this site, everyone races to name the hit that is playing |
+| Poster Guess | `/posterguess/` | Written for this site, everyone races to name the movie, series or anime on a blurred poster |
+| Crosswired | `/crosswired/` | Written for this site, a blind, a deaf and a mute player defuse a bomb together, as in BOMBANANA! |
 | Short Fuse | `/fuse/` | Written for this site, a word game with a bomb |
 | Lügen | `/luegen/` | Written for this site, the card game in which everyone lies |
 | Poker | `/poker/` | Written for this site, Texas hold'em for play chips |
 | Word Hints | `/wordhints/` | Written for this site, two teams find their secret words through one-word hints, in English and German |
 | Geo Duel | `/geoduel/` | Written for this site, a Street View duel between two teams, with the rules of [GeoGuessr](https://www.geoguessr.com/) |
 | Mini Golf | `/golf/` | Written for this site, mini golf with trick shots and teams |
-| Curves | `/curves/` | Written for this site, growing lines that must not touch, as in Achtung, die Kurve |
+| Curves | `/curves/` | Written for this site, hungry snakes that grow and cut each other off, with computer snakes and teams, as in slither.io |
 | Blast | `/blast/` | Written for this site, bombs in a maze, as in Bomberman |
 | Tanks | `/tanks/` | Written for this site, artillery on hills that can be blown apart |
 | Sketch Phone | `/sketchphone/` | Written for this site, sentences and drawings passed around, as in Gartic Phone |
@@ -61,6 +63,8 @@ Free Render services sleep after 15 minutes without visitors and can take over a
 - Other websites cannot send requests or open game connections in a player's name.
 - Every message to a game is validated, and only the host can use host actions.
 - In Scribble, the word only goes to players who are allowed to know it.
+- Voice chat in Crosswired goes through the server over the same encrypted connection as the game. There is no WebRTC, so players never connect to each other and never learn each other's IP address. The server decides who may hear whom, and neither stores nor logs any speech. It could listen in theory, because it is not encrypted from player to player.
+- Only the room page and Crosswired may ask for the microphone. It opens after a click and closes with the page.
 
 ## What Google Maps costs
 
@@ -72,7 +76,7 @@ The newer games all connect through `server/src/module.ts`, which takes care of 
 
 1. Write `server/src/mygame/index.ts`, which exports a `GameModule`, and add it to `server/src/modules.ts`.
 2. Add its page `server/public/mygame.html`, and its lobby settings in `server/public/assets/mygame-lobby.js`.
-3. Add its name, cover and lobby in `games.js`, `art.js` and `lobbies.js` in `server/public/assets`.
+3. Add its name, picture and lobby in `games.js`, `scenes.js` and `lobbies.js` in `server/public/assets`. [docs/art-direction.md](docs/art-direction.md) says how to draw the picture.
 
 Rooms show games in a frame. The older games are connected one by one in `server/src/app.ts`.
 
@@ -93,6 +97,12 @@ Short Fuse reads its words from `server/src/fuse/words`. To add words, put them 
 The songs are in `server/src/beatguess/songs.ts`, one line each with its genre. `node scripts/beat-songs.mts` checks that all of them have a clip, and `node scripts/beat-songs.mts 80s` checks one list.
 
 The clips are the 30-second previews that Deezer offers without an account, or Apple's where Deezer has none. The server fetches them during a game, so it needs access to the internet, and keeps them only until the next song.
+
+## Change the titles in Poster Guess
+
+The titles are in `server/src/posterguess/titles.ts`, one line each with year, genre and the other names that count. `node scripts/posters.mts` checks that all of them have a poster, and `node scripts/posters.mts anime` checks one list.
+
+The posters come from Wikipedia, TVmaze and AniList, none of which needs an account. The server fetches them during a game and blurs them itself with [sharp](https://sharp.pixelplumbing.com/), so nobody can find the clear picture in their browser.
 
 ## Change the words in Word Hints
 

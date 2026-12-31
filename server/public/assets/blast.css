@@ -76,7 +76,7 @@
   white-space: nowrap;
 }
 #people .you .name {
-  color: #ffd04d;
+  color: #ffd23f;
 }
 #people .score {
   font: 1.5rem/1 Bagel, sans-serif;
@@ -136,7 +136,7 @@
   width: 2.1rem;
   padding: 0.15rem;
   border-radius: 6px;
-  background: #f7f2e2;
+  background: #fff8ec;
 }
 #gear b {
   font: 1.4rem/1 Bagel, sans-serif;
@@ -167,7 +167,7 @@
   max-width: 92%;
   padding: 0.9rem 1.8rem 1rem;
   border-radius: 12px;
-  background: #26272bf0;
+  background: #360b03f0;
   text-align: center;
   pointer-events: none;
 }
@@ -181,7 +181,7 @@
 }
 #banner .count {
   min-height: 1.1em;
-  color: #ffd04d;
+  color: #ffd23f;
   font: 3.4rem/1.1 Bagel, sans-serif;
 }
 .portraits {
@@ -210,7 +210,9 @@ kbd {
   gap: 0.8rem;
   padding: 1rem;
   overflow-y: auto;
-  background: #26272bf5;
+  --panel: #5e1808;
+  --soft: #e3c2b6;
+  background: #360b03f5;
   text-align: center;
 }
 #overlay h1 {
@@ -255,7 +257,7 @@ kbd {
   width: 2rem;
 }
 #overlay .you td:first-child {
-  color: #ffd04d;
+  color: #ffd23f;
 }
 
 /* Touch controls */
@@ -300,7 +302,7 @@ kbd {
   border-radius: 50%;
 }
 #buttons #bomb {
-  --key: #f7f2e2;
+  --key: #fff8ec;
   width: 6rem;
   height: 6rem;
 }

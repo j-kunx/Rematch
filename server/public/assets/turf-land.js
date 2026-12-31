@@ -1,159 +1,227 @@
-// Paints the land. It is made of square cells, but its borders look round.
+// Keeps the land and finds the outlines of what belongs to each side. The land is made of square cells, but its
+// borders are smooth curves, so that they are sharp at every size.
 import { emptyLand, OUTSIDE, unpack, widthOf } from "./turf-rules.js";
 
-/** How far the side of the land can be seen below it, in cells. */
-const DEPTH = 0.5;
 /** Cells on each side that decide where a border runs. With fewer, slanted borders look like stairs. */
 const REACH = 2;
-/** Rows that matter for one cell: its own, those around it, and one more above for the side of the land. */
-const ROWS = REACH * 2 + 2;
+/** How often an outline is evened out. */
+const EVEN = 2;
 
-const parse = (color) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+// Outlines run between the middles of four cells each: top left 1, top right 2, bottom right 4, bottom left 8.
+// For every mix of cells that belong to a side: where its outline comes from and goes to, with the side on the right.
+const [TOP, RIGHT, BOTTOM, LEFT] = [0, 1, 2, 3];
+const WAYS = {
+  1: [TOP, LEFT], 2: [RIGHT, TOP], 4: [BOTTOM, RIGHT], 8: [LEFT, BOTTOM],
+  3: [RIGHT, LEFT], 6: [BOTTOM, TOP], 12: [LEFT, RIGHT], 9: [TOP, BOTTOM],
+  14: [LEFT, TOP], 13: [TOP, RIGHT], 11: [RIGHT, BOTTOM], 7: [BOTTOM, LEFT],
+};
 
 export class Land {
-  /** One canvas for all land, `size` pixels for each cell. */
-  canvas = document.createElement("canvas");
   counts = new Uint32Array(256);
   total;
-  #ctx;
-  #colors;
-  #pixels;
-  #across;
-  #down;
-  #above;
-  #first = 0;
-  #second = 0;
-  #clear = 1;
+  /** By side: its outline as a path, and the box around it as [left, top, right, bottom]. */
+  #shapes = new Map();
+  #stale = new Set();
+  /** Who has the most around the middle of each cell. */
+  #owners;
+  /** The cells around one, and how much each of them counts. */
+  #around;
+  #weights;
+  /** Cells whose surroundings changed. */
+  #near;
+  #isNear;
+  // For an outline that is being traced, by edge: the next edge, and if it goes through the middle
+  // of four cells, the first of them + 1
+  #next;
+  #through;
 
-  /** `colorOf` gives each side's colour like #aabbcc. */
-  constructor(radius, colorOf) {
+  constructor(radius) {
     this.radius = radius;
     this.width = widthOf(radius);
     this.cells = emptyLand(radius);
     this.total = this.cells.reduce((sum, side) => sum + (side !== OUTSIDE), 0);
-    // Phones cannot have very large canvases.
-    this.size = Math.max(6, Math.min(12, Math.floor(2800 / this.width)));
-    this.canvas.width = this.canvas.height = this.width * this.size;
-    this.#ctx = this.canvas.getContext("2d");
-    this.#pixels = this.#ctx.createImageData(this.size, this.size);
-    this.#colors = Array.from({ length: 256 }, (_, side) => {
-      const color = side && side !== OUTSIDE ? parse(colorOf(side)) : [0, 0, 0];
-      return { color, dark: color.map((part) => part * 0.55), css: `rgb(${color})` };
-    });
-    this.#across = this.#weights(REACH * 2 + 1, REACH, 0);
-    this.#down = this.#weights(ROWS, REACH + 1, 0);
-    this.#above = this.#weights(ROWS, REACH + 1, DEPTH);
+    this.#owners = new Uint8Array(this.cells.length);
+    this.#next = new Int32Array(this.cells.length * 2).fill(-1);
+    this.#through = new Int32Array(this.cells.length * 2);
+    this.#near = new Int32Array(this.cells.length);
+    this.#isNear = new Uint8Array(this.cells.length);
+    const places = Array.from({ length: (2 * REACH + 1) ** 2 }, (_, i) => [(i % (2 * REACH + 1)) - REACH, Math.floor(i / (2 * REACH + 1)) - REACH]);
+    this.#around = Int32Array.from(places, ([x, y]) => y * this.width + x);
+    this.#weights = Float64Array.from(places, ([x, y]) => Math.exp(-(x * x + y * y) / 2));
   }
 
-  /** For each pixel of a cell: how much the cells around it count there, less and less further away. */
-  #weights(cells, middle, shift) {
-    return Array.from({ length: this.size }, (_, pixel) => {
-      const place = middle + (pixel + 0.5) / this.size - shift;
-      const near = Float64Array.from({ length: cells }, (_, i) => (Math.abs(i - Math.floor(place)) > REACH ? 0 : Math.exp(-((i + 0.5 - place) ** 2) / 2)));
-      const sum = near.reduce((a, b) => a + b);
-      return near.map((weight) => weight / sum);
-    });
-  }
-
-  /** Takes over packed cells and paints them. */
+  /** Takes over packed cells. Returns the box in which the picture changes as [left, top, right, bottom], if any. */
   set(runs) {
-    const dirty = new Set();
     const { cells, counts, width } = this;
+    const [around, near, isNear, owners] = [this.#around, this.#near, this.#isNear, this.#owners];
+    let count = 0;
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
     unpack(runs, (cell, side) => {
       counts[cells[cell]] -= 1;
       counts[side] += 1;
       cells[cell] = side;
-      // The neighbours' borders change too, and what is below them.
-      for (let row = -REACH; row <= REACH + 1; row++) for (let column = -REACH; column <= REACH; column++) dirty.add(cell + row * width + column);
+      for (let i = 0; i < around.length; i++) {
+        const other = cell + around[i];
+        if (other < 0 || other >= cells.length || isNear[other]) continue;
+        isNear[other] = 1;
+        near[count++] = other;
+      }
     });
-    for (const cell of dirty) this.#paint(cell);
+    for (let i = 0; i < count; i++) {
+      const cell = near[i];
+      isNear[cell] = 0;
+      const column = cell % width;
+      const row = Math.floor(cell / width);
+      box[0] = Math.min(box[0], column);
+      box[1] = Math.min(box[1], row);
+      box[2] = Math.max(box[2], column);
+      box[3] = Math.max(box[3], row);
+      // Nothing at the rim, so that every outline is closed
+      if (cell < width || column < 1 || cell >= cells.length - width || column >= width - 1) continue;
+      this.#stale.add(owners[cell]);
+      owners[cell] = this.#ownerAt(cell);
+      this.#stale.add(owners[cell]);
+    }
+    // Evening out an outline moves it a little further away too
+    return count ? box.map((at, i) => at - width / 2 + (i < 2 ? -EVEN - 1 : EVEN + 2)) : undefined;
   }
 
-  /** How much of each side is around each pixel of a cell: a list for the cell, and one for what is a bit above it. */
-  #fields(row, column, sides) {
-    const { cells, width, size } = this;
-    const part = new Float64Array(size);
-    return sides.map((side) => {
-      const here = new Float64Array(size * size);
-      const above = new Float64Array(size * size);
-      for (let y = 0; y < ROWS; y++) {
-        part.fill(0);
-        for (let x = 0; x <= REACH * 2; x++) {
-          const at = column + x - REACH;
-          if (at < 0 || at >= width || cells[(row + y - REACH - 1) * width + at] !== side) continue;
-          for (let i = 0; i < size; i++) part[i] += this.#across[i][x];
-        }
-        for (let j = 0; j < size; j++) {
-          const [down, up] = [this.#down[j][y], this.#above[j][y]];
-          for (let i = 0; i < size; i++) {
-            here[j * size + i] += part[i] * down;
-            above[j * size + i] += part[i] * up;
-          }
-        }
-      }
-      return { side, here, above };
-    });
+  /** How much of a side is around a cell. */
+  #amount(cell, side) {
+    const [cells, around, weights] = [this.cells, this.#around, this.#weights];
+    let sum = 0;
+    for (let i = 0; i < around.length; i++) if (cells[cell + around[i]] === side) sum += weights[i];
+    return sum;
   }
-  /** Finds the side with the most and the one after it at a pixel, and how clear it is from 0 to 1. */
-  #most(fields, list, at) {
-    let [first, second, most, more] = [0, 0, 0, 0];
-    for (const field of fields) {
-      const sum = field[list][at];
-      if (sum > most) {
-        second = first;
-        more = most;
-        first = field.side;
-        most = sum;
-      } else if (sum > more) {
-        second = field.side;
-        more = sum;
+  #ownerAt(cell) {
+    const [cells, around] = [this.cells, this.#around];
+    let best = OUTSIDE;
+    let most = -1; // Not counted yet
+    for (let i = 0; i < around.length; i++) {
+      const side = cells[cell + around[i]] ?? OUTSIDE;
+      if (side === OUTSIDE || side === best) continue;
+      if (best === OUTSIDE) {
+        best = side;
+        continue;
       }
+      if (most < 0) most = this.#amount(cell, best);
+      const amount = this.#amount(cell, side);
+      if (amount > most) [best, most] = [side, amount];
     }
-    this.#first = first;
-    this.#second = second;
-    this.#clear = Math.min(1, 0.5 + (most - more) * this.size * 0.6);
+    return best === OUTSIDE ? 0 : best;
   }
 
-  #paint(cell) {
-    const { cells, width, size } = this;
-    const column = cell % width;
-    const row = Math.floor(cell / width);
-    if (row < 0 || row >= width) return;
-    const side = cells[cell];
-    let plain = true;
-    for (let y = -REACH - 1; y <= REACH && plain; y++) for (let x = -REACH; x <= REACH; x++) if (cells[cell + y * width + x] !== side) plain = false;
-    if (plain) {
-      this.#ctx.clearRect(column * size, row * size, size, size);
-      if (!side || side === OUTSIDE) return;
-      this.#ctx.fillStyle = this.#colors[side].css;
-      this.#ctx.fillRect(column * size, row * size, size, size);
-      return;
+  /** The outlines of all sides that have land. */
+  shapes() {
+    for (const side of this.#stale) {
+      if (!side) continue;
+      const shape = this.#trace(this.#owners, side, (from, to) => {
+        // The place where both sides have the same amount
+        const other = this.#owners[to];
+        const here = this.#amount(from, side) - this.#amount(from, other);
+        const there = this.#amount(to, other) - this.#amount(to, side);
+        return here + there > 0 ? here / (here + there) : 0.5;
+      });
+      if (shape) this.#shapes.set(side, shape);
+      else this.#shapes.delete(side);
     }
-    const { data } = this.#pixels;
-    const sides = new Set();
-    for (let y = -REACH - 1; y <= REACH; y++) for (let x = -REACH; x <= REACH; x++) sides.add(cells[cell + y * width + x] ?? OUTSIDE);
-    sides.delete(OUTSIDE);
-    const fields = this.#fields(row, column, [...sides]);
-    const NOTHING = [[0, 0, 0], 0];
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        this.#most(fields, "here", y * size + x);
-        const [first, second, clear] = [this.#first, this.#second, this.#clear];
-        let below = NOTHING;
-        if (!first || (!second && clear < 1)) {
-          this.#most(fields, "above", y * size + x);
-          const [owner, other, sure] = [this.#first, this.#second, this.#clear];
-          if (owner) below = [this.#colors[owner].dark, other ? 1 : sure];
-          else if (other) below = [this.#colors[other].dark, 1 - sure];
+    this.#stale.clear();
+    return this.#shapes;
+  }
+  /** The outline of only those of these packed cells that belong to a side. */
+  shapeOf(runs, side) {
+    const some = new Uint8Array(this.cells.length);
+    unpack(runs, (cell, owner) => (some[cell] = owner === side ? 1 : 0));
+    return this.#trace(some, 1, () => 0.5);
+  }
+
+  /** Walks around everything that belongs to a side. `cross` tells how far a border is from one cell to the next. */
+  #trace(owners, side, cross) {
+    const { width } = this;
+    const [next, through] = [this.#next, this.#through];
+    const starts = [];
+    for (let row = 0; row < width - 1; row++) {
+      for (let cell = row * width, end = cell + width - 1; cell < end; cell++) {
+        const a = owners[cell];
+        const b = owners[cell + 1];
+        const c = owners[cell + width + 1];
+        const d = owners[cell + width];
+        const mine = (a === side ? 1 : 0) + (b === side ? 2 : 0) + (c === side ? 4 : 0) + (d === side ? 8 : 0);
+        if (!mine || mine === 15) continue;
+        // An edge is known by the cell at its start: twice the cell, + 1 if it goes down
+        const edges = [cell * 2, cell * 2 + 3, (cell + width) * 2, cell * 2 + 1];
+        const link = ([from, to], middle = false) => {
+          next[edges[from]] = edges[to];
+          through[edges[from]] = middle ? cell + 1 : 0;
+          starts.push(edges[from]);
+        };
+        if (mine === 5 || mine === 10) {
+          // Two corners across from each other. Only one of the two pairs can be connected.
+          const others = mine === 5 ? [b, d] : [a, c];
+          const joined = others[0] !== others[1] || side > others[0];
+          if (mine === 5) for (const one of joined ? [13, 7] : [1, 4]) link(WAYS[one]);
+          else for (const one of joined ? [14, 11] : [2, 8]) link(WAYS[one]);
+        } else {
+          // Where three sides meet, they all meet in the middle.
+          const meet = a !== c && b !== d && new Set([a, b, c, d]).size > 2;
+          link(WAYS[mine], meet);
         }
-        const [one, a] = first ? [this.#colors[first].color, 1] : below;
-        const [two, b] = second ? [this.#colors[second].color, 1] : below;
-        const [m, n] = [a * clear, b * (1 - clear)];
-        const at = (y * size + x) * 4;
-        for (let part = 0; part < 3; part++) data[at + part] = m + n ? (one[part] * m + two[part] * n) / (m + n) : 0;
-        data[at + 3] = (m + n) * 255;
       }
     }
-    this.#ctx.putImageData(this.#pixels, column * size, row * size);
+    if (!starts.length) return;
+    const path = new Path2D();
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    const half = width / 2;
+    for (const start of starts) {
+      if (next[start] < 0) continue;
+      const points = [];
+      for (let edge = start; next[edge] >= 0; ) {
+        const from = edge >> 1;
+        const to = from + (edge & 1 ? width : 1);
+        const part = owners[from] === side ? cross(from, to) : 1 - cross(to, from);
+        const [x, y] = [(from % width) + 0.5 - half, Math.floor(from / width) + 0.5 - half];
+        points.push(edge & 1 ? { x, y: y + part } : { x: x + part, y });
+        const after = next[edge];
+        if (through[edge]) {
+          const cell = through[edge] - 1;
+          points.push({ x: (cell % width) + 1 - half, y: Math.floor(cell / width) + 1 - half, fixed: true });
+        }
+        next[edge] = -1;
+        edge = after;
+      }
+      this.#draw(path, box, points);
+    }
+    return { path, box };
+  }
+
+  /** Adds a closed curve along these points. Neighbours get exactly the same curve from the other side. */
+  #draw(path, box, points) {
+    const count = points.length;
+    let even = points;
+    for (let i = 0; i < EVEN; i++) {
+      const now = even;
+      even = now.map((point, n) => {
+        if (point.fixed) return point;
+        const [a, b] = [now[(n + count - 1) % count], now[(n + 1) % count]];
+        return { x: (a.x + 2 * point.x + b.x) / 4, y: (a.y + 2 * point.y + b.y) / 4 };
+      });
+    }
+    const middle = (n) => {
+      const [a, b] = [even[n % count], even[(n + 1) % count]];
+      return [(a.x + b.x) / 2, (a.y + b.y) / 2];
+    };
+    path.moveTo(...middle(0));
+    for (let n = 1; n <= count; n++) {
+      const { x, y, fixed } = even[n % count];
+      if (fixed) {
+        path.lineTo(x, y);
+        path.lineTo(...middle(n));
+      } else path.quadraticCurveTo(x, y, ...middle(n));
+      box[0] = Math.min(box[0], x);
+      box[1] = Math.min(box[1], y);
+      box[2] = Math.max(box[2], x);
+      box[3] = Math.max(box[3], y);
+    }
+    path.closePath();
   }
 }

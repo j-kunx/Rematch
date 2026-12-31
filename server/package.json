@@ -13,6 +13,7 @@
     "@fontsource/bagel-fat-one": "^6.0.0",
     "@rapideditor/country-coder": "^6.0.0",
     "express": "^5.2.0",
+    "sharp": "^0.35.6",
     "socket.io": "^4.8.3",
     "three": "^0.188.0",
     "topojson-client": "^3.1.0",

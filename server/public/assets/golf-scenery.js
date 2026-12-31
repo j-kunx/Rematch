@@ -1,4 +1,5 @@
 // The landscape around a hole: hills, plants, buildings and clouds. Nothing here touches a ball.
+import { dress, made, SPAN } from "./golf-surfaces.js";
 import * as THREE from "./three.module.js";
 
 const TAU = Math.PI * 2;
@@ -15,7 +16,9 @@ export function rounded(w, h, d, r = 0.08) {
   r = min(r, w / 2.2, h / 2.2, d / 2.2);
   const [x, y] = [w / 2 - r, h / 2 - r];
   const shape = new THREE.Shape([[-x, -y], [x, -y], [x, y], [-x, y]].map((p) => new THREE.Vector2(...p)));
-  return new THREE.ExtrudeGeometry(shape, { depth: d - 2 * r, bevelSize: r, bevelThickness: r, bevelSegments: 3, curveSegments: 3 }).translate(0, 0, r - d / 2);
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: d - 2 * r, bevelSize: r, bevelThickness: r, bevelSegments: 3, curveSegments: 3 }).translate(0, 0, r - d / 2);
+  geometry.userData.worn = true;
+  return geometry;
 }
 /** Something turned on a lathe, from [radius, height] pairs. */
 export const turned = (points, sides = 20) => new THREE.LatheGeometry(points.map((p) => new THREE.Vector2(...p)), sides);
@@ -29,6 +32,7 @@ function puff(r, seed = 0, lumps = 0.12, detail = 14) {
     at.setXYZ(i, x * r * k, y * r * k, z * r * k);
   }
   geometry.computeVertexNormals();
+  geometry.userData.of = "leaf";
   return geometry;
 }
 const post = (r, h, r2 = r, sides = 12) => new THREE.CylinderGeometry(r2, r, h, sides).translate(0, h / 2, 0);
@@ -37,14 +41,49 @@ const roof = (w, h, d) => {
   return new THREE.ExtrudeGeometry(shape, { depth: d - 0.16, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 }).translate(0, 0, 0.08 - d / 2);
 };
 
-/** Collects many coloured shapes into one, which is much faster to draw. */
+/** What a colour is made of, unless a shape says otherwise. Everything else is painted. */
+const OF = {};
+for (const [kind, colors] of Object.entries({
+  bark: ["#7d5535", "#6d4a3a", "#6b4a33", "#a97a50"],
+  planks: ["#a56a3e", "#a9693c", "#b97845", "#8b6348", "#7d5a42", "#c99665", "#8b5a36", "#d3603f", "#7a4630", "#4fb3b0", "#409e9c", "#b36f4b"],
+  rock: ["#a89d92", "#bdb1a2", "#958c86", "#8d8398", "#9d93a6", "#b9ab98", "#8794bd", "#7a88b4", "#949fc6", "#5b3a28"],
+  stones: ["#a99a8c", "#b9744a"],
+  metal: ["#d2973f", "#a8702f", "#e3b158", "#bf8536", "#dba550", "#5b5166", "#35506b"],
+  glass: ["#bfe9ea", "#d6f4f1", "#8fdcf5", "#b9ecff", "#8fdcf0"],
+  leaf: ["#2f7f68", "#28705c", "#4fae62", "#6cc470", "#7dbb55", "#5fa86a", "#d3ec9e", "#a8dba0", "#5d8f3b", "#6fae4c", "#6a8c3a"],
+  sand: ["#f6dca0"],
+})) for (const color of colors) OF[color] = kind;
+const LOOKS = {
+  paint: () => made("paint", { roughness: 0.75 }),
+  bark: () => made("bark"),
+  planks: () => made("planks", { roughness: 0.95 }),
+  rock: (moss) => made("rock", moss ? { is: ["MOSS"], moss } : {}),
+  stones: (moss) => made("stones", moss ? { is: ["MOSS"], moss } : {}),
+  metal: () => made("metal", { metalness: 0.75 }),
+  glass: () => made("ice", { roughness: 0.6, depth: 0.4 }),
+  leaf: () => made("leaf"),
+  sand: () => made("sand"),
+  snow: () => made("snow"),
+  glowing: () => new THREE.MeshBasicMaterial(),
+  cloud: () => new THREE.MeshStandardMaterial({ roughness: 1, fog: false, emissive: "#8a93a3" }),
+};
+
+/** Collects many coloured shapes into one for each surface, which is much faster to draw. */
 class Kit {
-  lists = { plain: [[], [], []], glowing: [[], [], []] };
+  lists = {};
   place = new THREE.Matrix4();
+  scale = 1; // Of `place`, so that pictures stay equally sharp on all things
+  /** `all`: one surface for everything. `moss`: its colour, where it grows on stone. */
+  constructor({ all, moss, snowy } = {}) {
+    Object.assign(this, { all, moss, snowy });
+  }
   add = (geometry, color, x = 0, y = 0, z = 0, { glow = false, spin = 0, shade = 0.3 } = {}) => {
+    const of = this.all ?? (glow ? "glowing" : OF[color] ?? (this.snowy && color === "#ffffff" ? "snow" : geometry.userData.of ?? "paint"));
     let flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    flat.userData.worn = geometry.userData.worn;
     if (spin) flat = flat.rotateY(spin);
     flat.translate(x, y, z);
+    dress(flat, { scale: this.scale });
     flat.computeBoundingBox();
     const { min: low, max: high } = flat.boundingBox;
     const tall = high.y - low.y || 1;
@@ -56,29 +95,121 @@ class Kit {
       const k = glow ? 1 : 1 - shade + shade * ((at.getY(i) - low.y) / tall);
       colors.set([base.r * k, base.g * k, base.b * k], i * 3);
     }
+    flat.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     flat.applyMatrix4(this.place);
-    const [points, normals, paints] = this.lists[glow ? "glowing" : "plain"];
-    points.push(flat.attributes.position.array);
-    normals.push(flat.attributes.normal.array);
-    paints.push(colors);
+    (this.lists[of] ??= []).push(flat);
   };
-  into(group) {
-    for (const [name, lists] of Object.entries(this.lists)) {
-      if (!lists[0].length) continue;
+  /** Everything added so far, as one geometry for each surface. */
+  shapes() {
+    return Object.entries(this.lists).map(([name, shapes]) => {
       const geometry = new THREE.BufferGeometry();
-      ["position", "normal", "color"].forEach((key, n) => {
-        const all = new Float32Array(lists[n].reduce((sum, list) => sum + list.length, 0));
+      for (const [key, size] of [["position", 3], ["normal", 3], ["color", 3], ["uv", 2], ["age", 2]]) {
+        const all = new Float32Array(shapes.reduce((sum, { attributes }) => sum + attributes[key].array.length, 0));
         let at = 0;
-        for (const list of lists[n]) {
-          all.set(list, at);
-          at += list.length;
+        for (const { attributes } of shapes) {
+          all.set(attributes[key].array, at);
+          at += attributes[key].array.length;
         }
-        geometry.setAttribute(key, new THREE.BufferAttribute(all, 3));
-      });
-      const mesh = new THREE.Mesh(geometry, name === "plain" ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }) : new THREE.MeshBasicMaterial({ vertexColors: true }));
-      mesh.castShadow = mesh.receiveShadow = name === "plain";
+        geometry.setAttribute(key, new THREE.BufferAttribute(all, size));
+      }
+      return { name, geometry };
+    });
+  }
+  look(name) {
+    const material = LOOKS[name](this.moss);
+    material.vertexColors = true;
+    return material;
+  }
+  into(group) {
+    for (const { name, geometry } of this.shapes()) {
+      const mesh = new THREE.Mesh(geometry, this.look(name));
+      mesh.castShadow = mesh.receiveShadow = !FLAT.includes(name);
       group.add(mesh);
     }
+  }
+}
+const FLAT = ["glowing", "cloud"]; // Without shadows
+
+/** The things of each course. They are made once, in a few variants, and then drawn in many places. */
+const stocks = new Map();
+function stockOf(course) {
+  if (stocks.has(course)) return stocks.get(course);
+  const set = SETS[course];
+  const looks = new Map();
+  const things = new Map();
+  let seed = 11;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const make = (name, count, scale, draw) => {
+    if (things.has(name)) return;
+    things.set(name, Array.from({ length: count }, () => {
+      const kit = new Kit(name === "cloud" ? { all: "cloud" } : { moss: set.peaks ? undefined : set.moss, snowy: set.peaks });
+      kit.scale = scale;
+      draw(kit.add, random);
+      return kit.shapes().map(({ name: of, geometry }) => {
+        geometry.userData.kept = true;
+        if (!looks.has(of)) looks.set(of, kit.look(of));
+        return { geometry, material: looks.get(of), flat: FLAT.includes(of) };
+      });
+    }));
+  };
+  for (const name of set.marks) make(name, 1, 1.7, set.kit[name]);
+  for (const name of set.tall) make(name, 3, 1.5, set.kit[name]);
+  for (const name of set.low) make(name, 2, 1.05, set.kit[name]);
+  make("cloud", 3, 1, (add, r) => {
+    for (let n = 0; n < 5; n++) add(puff(3 + r() * 2.4, r() * 9, 0.06, 10), "#ffffff", (n - 2) * 3.4, (n % 2) * 1.6, r() * 2, { shade: 0.12 });
+  });
+  stocks.set(course, things);
+  return things;
+}
+
+/** Distances to the hole, worked out once on a grid and then read from it. */
+class Field {
+  constructor([x, z, w, d], size, far) {
+    Object.assign(this, { x, z, w, d, size });
+    this.data = new Float32Array(size * size);
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) this.data[j * size + i] = far(x + (i / (size - 1)) * w, z + (j / (size - 1)) * d);
+  }
+  covers = (x, z) => x >= this.x && z >= this.z && x <= this.x + this.w && z <= this.z + this.d;
+  at = (x, z) => {
+    const { size, data } = this;
+    const [u, v] = [((x - this.x) / this.w) * (size - 1), ((z - this.z) / this.d) * (size - 1)];
+    const [i, j] = [min(size - 2, max(0, Math.floor(u))), min(size - 2, max(0, Math.floor(v)))];
+    const [a, b] = [u - i, v - j];
+    const n = j * size + i;
+    return (data[n] * (1 - a) + data[n + 1] * a) * (1 - b) + (data[n + size] * (1 - a) + data[n + size + 1] * a) * b;
+  };
+}
+
+/** Marks on the ground, as a picture: puddles, moss, shade below things, and how near the hole is. */
+class Spots {
+  constructor([x0, z0, x1, z1], far, around = 46, size = 256) {
+    this.size = size;
+    this.box = [x0 - around, z0 - around, x1 - x0 + around * 2, z1 - z0 + around * 2];
+    this.data = new Uint8Array(size * size * 4);
+    const [x, z, w, d] = this.box;
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+      this.data[(j * size + i) * 4 + 3] = 255 * max(0, 1 - far(x + ((i + 0.5) / size) * w, z + ((j + 0.5) / size) * d) / 7);
+    }
+  }
+  /** channel: 0 puddle, 1 moss, 2 shade */
+  add(channel, x, z, r, strength = 1) {
+    const { size, data, box } = this;
+    const [u, v] = [((x - box[0]) / box[2]) * size, ((z - box[1]) / box[3]) * size];
+    const [ru, rv] = [(r / box[2]) * size, (r / box[3]) * size];
+    for (let j = max(0, Math.floor(v - rv)); j < min(size, v + rv); j++) for (let i = max(0, Math.floor(u - ru)); i < min(size, u + ru); i++) {
+      const k = 1 - hypot((i + 0.5 - u) / ru, (j + 0.5 - v) / rv);
+      const at = (j * size + i) * 4 + channel;
+      if (k > 0) data[at] = max(data[at], 255 * strength * k * (2 - k));
+    }
+  }
+  uniforms() {
+    const mask = new THREE.DataTexture(this.data, this.size, this.size);
+    mask.magFilter = mask.minFilter = THREE.LinearFilter;
+    mask.needsUpdate = true;
+    return { mask: { value: mask }, maskBox: { value: new THREE.Vector4(...this.box) } };
   }
 }
 
@@ -115,6 +246,11 @@ const garden = {
       add(rounded(1.2, 0.3, 0.35), "#8b5a36", x, 1, 2.2);
       for (let i = -2; i < 3; i++) add(puff(0.17, i), i % 2 ? "#ff6f91" : "#ffd04d", x + i * 0.22, 1.25, 2.25);
     }
+    // Rain runs from the roof into a barrel. Its tap drips, which makes a puddle in front of it.
+    add(post(0.07, 1.5, 0.07, 8), "#5b5166", 2.95, 1.35, 1.75);
+    add(turned([[0.42, 0], [0.52, 0.65], [0.42, 1.3], [0, 1.3]], 16), "#8b5a36", 2.95, 0, 1.75);
+    for (const y of [0.25, 1]) add(new THREE.CylinderGeometry(0.51, 0.51, 0.09, 16), "#5b5166", 2.95, y, 1.75);
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8).rotateX(Math.PI / 2), "#5b5166", 2.95, 0.42, 2.35);
   },
   greenhouse(add) {
     add(rounded(4.4, 0.6, 3), "#b9744a", 0, 0.3, 0);
@@ -314,25 +450,29 @@ const mountain = {
 const SETS = {
   allotment: {
     marks: ["mill", "cottage", "greenhouse"], tall: ["oak", "oak", "poplar", "blossom"], low: ["veg", "pumpkins", "sunflowers", "fence", "bush", "bush"], kit: garden,
-    land: ["#86bf4e", "#74ad45", "#5f9a4a"], height: 9, tufts: ["#5fa53f", "#79bb4b", "#94cc5c"], flowers: ["#ffffff", "#ffd04d", "#ff8fb0", "#b18be8"],
+    land: ["#8fae52", "#7a9f4a", "#5f8c50"], height: 9, made: "meadow", moss: "#6f8a2c", pond: true, pool: "#567f92", tufts: ["#6f9c3d", "#86ad48", "#a3bf5c"], flowers: ["#ffffff", "#ffd04d", "#ff8fb0", "#b18be8"],
   },
   dockside: {
     marks: ["lighthouse", "crane", "boathouse"], tall: ["sailboat", "palms", "containers", "palms"], low: ["buoy", "posts", "rocks", "buoy"], kit: harbour,
-    land: ["#f6dca0", "#8cc665", "#5fa75a"], height: 12, water: true,
+    land: ["#f3d9a0", "#87b565", "#5b9a62"], height: 12, water: true, made: "meadow", moss: "#5d7f3a", pool: "#567f92",
   },
   summit: {
     marks: ["clock", "chalet", "gear"], tall: ["fir", "fir", "fir", "boulders"], low: ["gear", "crystals", "boulders", "lantern", "fir"], kit: mountain,
-    land: ["#f7faff", "#eaf1fb", "#d3e0f2"], height: 16, peaks: true,
+    land: ["#f4f8ff", "#e6eefb", "#cfdcf0"], height: 16, peaks: true, made: "snow", moss: "#a4a9ad", pond: true, pool: "#6fa6cc",
   },
 };
 
-/** Builds everything around a hole. `far(x, z)`: distance to the nearest rail or ground of the hole. */
+/** Builds everything around a hole. `far(x, z)`: distance to the nearest rail or ground of the hole. Its userData has the marks on the ground. */
 export function landscape({ course, bounds: [x0, z0, x1, z1], ground, far, random: r }) {
   const set = SETS[course];
   const group = new THREE.Group();
   const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
   const size = max(x1 - x0, z1 - z0);
   const wide = size + 300;
+  const near = new Field([x0 - 52, z0 - 52, x1 - x0 + 104, z1 - z0 + 104], 144, far);
+  const rest = new Field([cx - wide / 2, cz - wide / 2, wide, wide], 64, far);
+  /** Good enough for everything that does not stand right beside a rail */
+  const about = (x, z) => (near.covers(x, z) ? near : rest).at(x, z);
   const offset = r() * 100;
 
   // --- Land ---
@@ -348,7 +488,7 @@ export function landscape({ course, bounds: [x0, z0, x1, z1], ground, far, rando
   const color = new THREE.Color();
   for (let i = 0; i < at.count; i++) {
     const [x, z] = [at.getX(i), at.getZ(i)];
-    const d = far(x, z);
+    const d = about(x, z);
     const y = rise(x, z, d);
     at.setY(i, y);
     const patch = waves(x * 2.3 + 7, z * 2.3 + offset) * 0.09;
@@ -360,36 +500,116 @@ export function landscape({ course, bounds: [x0, z0, x1, z1], ground, far, rando
   }
   land.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   land.computeVertexNormals();
-  const floor = new THREE.Mesh(land, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-  floor.receiveShadow = true;
-  group.add(floor);
+  const uv = land.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, at.getX(i) / SPAN, at.getZ(i) / SPAN);
+  const spots = new Spots([x0, z0, x1, z1], about);
 
   // --- Things ---
-  const kit = new Kit();
+  const kit = new Kit({ moss: set.peaks ? undefined : set.moss, snowy: set.peaks });
   const placed = [];
+  const water = []; // Nothing grows here.
+  const stock = stockOf(course);
+  const stands = new Map();
+  const stand = (name, place) => {
+    const variants = stock.get(name);
+    const variant = variants[Math.floor(r() * variants.length)];
+    stands.set(variant, [...(stands.get(variant) ?? []), place.clone()]);
+  };
   const put = (name, x, z, scale, room) => {
-    const d = far(x, z);
     if (placed.some(([px, pz, other]) => hypot(px - x, pz - z) < room + other)) return false;
     placed.push([x, z, room]);
-    const y = set.water ? max(ground, rise(x, z, d)) : rise(x, z, d);
-    kit.place.makeRotationY(set.marks.includes(name) ? Math.atan2(cx - x, cz - z) : r() * TAU).scale(new THREE.Vector3(scale, scale, scale)).setPosition(x, y - 0.08, z);
-    set.kit[name](kit.add, r);
+    const y = set.water ? max(ground, rise(x, z, about(x, z))) : rise(x, z, about(x, z));
+    spots.add(2, x, z, room * (set.marks.includes(name) ? 0.8 : 1));
+    const place = kit.place.makeRotationY(set.marks.includes(name) ? Math.atan2(cx - x, cz - z) : r() * TAU).scale(new THREE.Vector3(scale, scale, scale)).setPosition(x, y - 0.08, z);
+    if (name === "cottage") {
+      const drip = new THREE.Vector3(3, 0, 3.05).applyMatrix4(place);
+      spots.add(0, drip.x, drip.z, 2.6);
+      water.push([drip.x, drip.z, 2.4]);
+    }
+    stand(name, place);
     return true;
+  };
+  /** A pond with stones around it and reeds on one side. In the mountains it is frozen. There is one for each hole, on level ground. */
+  const pond = () => {
+    for (let i = 0; i < 400; i++) {
+      const [x, z] = spot(10);
+      const size = 2.5 + r() * 0.7;
+      const d = far(x, z);
+      if (d < size + 2.2 || d > 9) continue;
+      placed.push([x, z, size + 1]);
+      water.push([x, z, size * 1.35]);
+      spots.add(0, x, z, size * 1.75, 0.3);
+      const [a, b] = [r() * TAU, r() * TAU];
+      const edge = (turn) => size * (1 + 0.13 * sin(2 * turn + a) + 0.07 * sin(3 * turn + b));
+      const count = 48;
+      const line = Array.from({ length: count }, (_, n) => [cos((n / count) * TAU), sin((n / count) * TAU), edge((n / count) * TAU)]);
+      const y = max(...line.map(([u, v, away]) => rise(x + u * away, z + v * away, about(x + u * away, z + v * away)))) + 0.05;
+      // From the middle to the edge, which lies in the shade of the bank
+      const [points, uvs, ages, index] = [[], [], [], []];
+      for (const [k, shade] of [[0, 0], [0.8, 0], [1, 1]]) for (const [u, v, away] of line) {
+        const [px, pz] = [x + u * away * k, z + v * away * k];
+        points.push(px, y, pz);
+        uvs.push(px / SPAN, pz / SPAN);
+        ages.push(0, shade);
+      }
+      for (const ring of [0, count]) for (let n = 0; n < count; n++) {
+        const next = (n + 1) % count;
+        index.push(ring + n, ring + next, ring + count + n, ring + next, ring + count + next, ring + count + n);
+      }
+      const sheet = new THREE.BufferGeometry();
+      sheet.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+      sheet.setAttribute("normal", new THREE.Float32BufferAttribute(points.map((_, n) => (n % 3 === 1 ? 1 : 0)), 3));
+      sheet.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      sheet.setAttribute("age", new THREE.Float32BufferAttribute(ages, 2));
+      sheet.setIndex(index);
+      const surface = new THREE.Mesh(sheet, set.peaks ? made("ice", { color: "#9fd6f2", roughness: 0.8, side: THREE.DoubleSide }) : made("water", { is: ["WATER", "CALM"], color: "#2f7584", roughness: 0.1, side: THREE.DoubleSide }));
+      surface.receiveShadow = true;
+      group.add(surface);
+
+      kit.scale = 1;
+      kit.place.makeTranslation(x, y, z);
+      for (let turn = 0; turn < TAU - 0.1;) {
+        const s = 0.32 + r() * 0.22;
+        const away = edge(turn) + 0.1;
+        kit.add(puff(s, r() * 9, 0.14, 9).scale(1.25, 0.75, 1).rotateY(r() * TAU), pick(r, set.peaks ? ["#8d8398", "#9d93a6"] : ["#a89d92", "#bdb1a2", "#958c86"]), cos(turn) * away, 0, sin(turn) * away);
+        if (set.peaks) kit.add(puff(s * 0.9, r() * 9, 0.08, 9).scale(1.2, 0.4, 1), "#ffffff", cos(turn) * away, s * 0.55, sin(turn) * away, { shade: 0.1 });
+        turn += (s * 1.75) / away;
+      }
+      if (!set.peaks) {
+        const side = r() * TAU;
+        for (let n = 0; n < 16; n++) {
+          const turn = side + (r() - 0.5) * 1.3;
+          const away = edge(turn) + 0.5 + r() * 0.45;
+          const h = 1.1 + r() * 0.9;
+          kit.add(post(0.035, h, 0.02, 5), "#5d8f3b", cos(turn) * away, -0.1, sin(turn) * away);
+          if (n % 2) kit.add(post(0.075, 0.34, 0.07, 7), "#7d5535", cos(turn) * away, h - 0.25, sin(turn) * away);
+        }
+        for (let n = 0; n < 5; n++) {
+          const turn = side + 2 + n * 0.75;
+          const away = size * (0.35 + r() * 0.3);
+          kit.add(new THREE.CylinderGeometry(0.34, 0.3, 0.05, 14, 1, false, 0.3, TAU - 0.5), "#5fa86a", cos(turn) * away, 0.03, sin(turn) * away);
+          if (n % 2) for (let leaf = 0; leaf < 6; leaf++) kit.add(new THREE.SphereGeometry(0.12, 7, 5).scale(1, 0.45, 0.55).rotateZ(0.6).translate(0.11, 0, 0).rotateY(leaf * 1.047), "#ffb6cf", cos(turn) * away, 0.13, sin(turn) * away);
+        }
+      }
+      return;
+    }
   };
   const spot = (margin) => [x0 - margin + r() * (x1 - x0 + margin * 2), z0 - margin + r() * (z1 - z0 + margin * 2)];
   const many = (names, count, margin, least, most, scale, room) => {
     for (let i = 0, done = 0; i < count * 14 && done < count; i++) {
       const [x, z] = spot(margin);
-      const d = far(x, z);
+      const d = about(x, z);
       if (d >= least && d <= most && put(names[done % names.length], x, z, scale * (0.85 + r() * 0.35), room)) done += 1;
     }
   };
+  if (set.pond) pond();
   // Behind the tee stands nothing tall, because the camera is there.
   many(set.marks, 3 + Math.floor(size / 60), 26, 13, 24, 1.7, 7);
   many(set.low, 16 + Math.floor(size / 4), 9, 3.6, 8.5, 1.05, 2.2);
   many(set.tall, 34 + Math.floor(size / 3), 48, 14, 50, 1.5, 3.6);
   if (!set.water) many(set.tall.slice(0, 2), 60, 95, 45, 100, 1.9, 3.4);
   if (set.peaks) {
+    kit.scale = 0.25; // Far away
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * TAU + r() * 0.2;
       const away = size / 2 + 110 + r() * 45;
@@ -399,33 +619,49 @@ export function landscape({ course, bounds: [x0, z0, x1, z1], ground, far, rando
       kit.add(new THREE.ConeGeometry(w * 0.47, h * 0.46, 7, 1).translate(0, h * 0.78, 0), "#ffffff", 0, 0, 0, { shade: 0.1 });
     }
   }
-  kit.into(group);
-
   // --- Clouds ---
-  const sky = new Kit();
   for (let i = 0; i < 12; i++) {
     const a = r() * TAU;
     const away = size / 2 + 70 + r() * 110;
-    sky.place.makeScale(2.2, 1.3, 1.6).setPosition(cx + cos(a) * away, 42 + r() * 30, cz + sin(a) * away);
-    for (let n = 0; n < 5; n++) sky.add(puff(3 + r() * 2.4, r() * 9, 0.06, 10), "#ffffff", (n - 2) * 3.4, (n % 2) * 1.6, r() * 2, { shade: 0.12 });
+    stand("cloud", new THREE.Matrix4().makeScale(2.2, 1.3, 1.6).setPosition(cx + cos(a) * away, 42 + r() * 30, cz + sin(a) * away));
   }
-  const clouds = new THREE.Group();
-  sky.into(clouds);
-  clouds.traverse((o) => {
-    o.castShadow = o.receiveShadow = false;
-    if (o.material) Object.assign(o.material, { fog: false }), o.material.emissive?.set("#8a93a3");
-  });
-  group.add(clouds);
+  kit.into(group);
+  for (const [variant, places] of stands) for (const { geometry, material, flat } of variant) {
+    const mesh = new THREE.InstancedMesh(geometry, material, places.length);
+    places.forEach((place, i) => mesh.setMatrixAt(i, place));
+    mesh.castShadow = mesh.receiveShadow = !flat;
+    group.add(mesh);
+  }
+
+  // --- Moss ---
+  const mark = (channel, count, least, most, small, large) => {
+    for (let i = 0, done = 0; i < count * 14 && done < count; i++) {
+      const [x, z] = spot(most);
+      const d = about(x, z);
+      if (d < least || d > most) continue;
+      const size = small + r() * (large - small);
+      // Two blobs that overlap look less like a circle.
+      spots.add(channel, x, z, size);
+      spots.add(channel, x + (r() - 0.5) * size * 1.6, z + (r() - 0.5) * size * 1.6, size * (0.5 + r() * 0.4));
+      done += 1;
+    }
+  };
+  if (set.tufts) mark(1, 20 + Math.round(size / 2), 0.2, 16, 0.9, 2.6);
+  group.userData.spots = spots.uniforms();
+  const floor = new THREE.Mesh(land, made(set.made, { is: ["MASK"], moss: set.moss, pool: set.pool, uniforms: group.userData.spots, vertexColors: true }));
+  floor.receiveShadow = true;
+  group.add(floor);
 
   // --- Grass and flowers ---
   const scatter = (geometry, tones, count, least, most) => {
-    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: 1 }), count);
+    const mesh = new THREE.InstancedMesh(geometry, made("paint", { is: ["SWAY"], vertexColors: Boolean(geometry.attributes.color), side: THREE.DoubleSide }), count);
     const place = new THREE.Matrix4();
     let n = 0;
     for (let i = 0; i < count * 6 && n < count; i++) {
       const [x, z] = spot(most);
-      const d = far(x, z);
-      if (d < least || d > most) continue;
+      let d = about(x, z);
+      if (d < 2.5) d = far(x, z);
+      if (d < least || d > most || water.some(([wx, wz, room]) => hypot(wx - x, wz - z) < room)) continue;
       const s = 0.7 + r() * 0.8;
       place.makeRotationY(r() * TAU).scale(new THREE.Vector3(s, s, s)).setPosition(x, rise(x, z, d) - 0.03, z);
       mesh.setMatrixAt(n, place);
@@ -446,8 +682,10 @@ export function landscape({ course, bounds: [x0, z0, x1, z1], ground, far, rando
     tuft.setAttribute("position", new THREE.Float32BufferAttribute(blades, 3));
     // Lit like the ground they grow from
     tuft.setAttribute("normal", new THREE.Float32BufferAttribute(blades.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    scatter(tuft, set.tufts, 2600, 0.7, 26);
-    group.children.at(-1).material.side = THREE.DoubleSide;
+    // Dark at the root, light at the tip
+    tuft.setAttribute("color", new THREE.Float32BufferAttribute(blades.map((_, i) => (Math.floor(i / 3) % 3 === 1 ? 1.15 : 0.45)), 3));
+    tuft.setAttribute("uv", new THREE.Float32BufferAttribute(blades.flatMap((_, i) => (i % 3 ? [] : [blades[i] / SPAN, blades[i + 1] / SPAN])), 2));
+    scatter(tuft, set.tufts, 3600, 0.6, 24);
     scatter(new THREE.SphereGeometry(0.13, 7, 5).scale(1, 0.6, 1).translate(0, 0.34, 0), set.flowers, 700, 0.9, 20);
   }
   return group;

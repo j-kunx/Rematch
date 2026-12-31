@@ -176,6 +176,7 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=()"); // Only pages with voice chat may ask for the microphone
     if (config.production) res.setHeader("Strict-Transport-Security", "max-age=31536000");
     next();
   });
@@ -425,7 +426,13 @@ export function createApp(config: Config, loadMusic: LoadTrack = loadTrack) {
     });
   }
   app.use("/assets", hub, express.static(path.join(publicDir, "assets")));
-  app.get("/room/:code", hub, requireSession, (req, res) => {
+  /** For a game with voice chat, and for the room page that has it in a frame. No other website gets it. */
+  const allowMicrophone = (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(self)");
+    next();
+  };
+  app.use("/crosswired", allowMicrophone);
+  app.get("/room/:code", hub, allowMicrophone, requireSession, (req, res) => {
     const room = rooms.get(req.params.code);
     if (!room) return void res.redirect(`/?missing=${encodeURIComponent(String(req.params.code).slice(0, 8))}`);
     res.setHeader("Cache-Control", "no-store");

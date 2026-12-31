@@ -4,7 +4,7 @@ import { avatarSaver, bust, characterMaker } from "./character.js";
 import { games, groups } from "./games.js";
 import { lobbyFor } from "./lobbies.js";
 import { el } from "./lobby-parts.js";
-import { scene } from "./scenes.js";
+import { deepTone, scene } from "./scenes.js";
 
 const $ = (id) => document.getElementById(id);
 const code = location.pathname.split("/")[2].toUpperCase();
@@ -113,18 +113,10 @@ function buildPicker() {
     button.type = "button";
     button.className = "pick";
     button.setAttribute("aria-label", `${game.name}: ${game.short}`);
-    const art = document.createElement("span");
-    art.className = "cover";
-    art.append(scene(id));
-    const name = document.createElement("b");
-    name.textContent = game.name;
-    const short = document.createElement("span");
-    short.className = "short";
-    short.textContent = game.short;
-    const by = document.createElement("span");
-    by.className = "by";
-    art.append(by);
-    button.append(art, name, short);
+    button.style.setProperty("--deep", deepTone(id));
+    const by = el("span", { className: "by" });
+    button.append(el("span", { className: "cover" }, scene(id), by,
+      el("span", { className: "caption" }, el("b", {}, game.name), el("span", { className: "short" }, game.short))));
     button.addEventListener("click", () => {
       $("picker").close();
       if (state.game !== id) act(state.you === state.host ? "choose" : "propose", { game: id });
@@ -135,7 +127,8 @@ function buildPicker() {
   for (const [id, name] of [["", "All"], ...Object.entries(groups)]) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = name;
+    const count = Object.values(games).filter((game) => !id || game.group === id).length;
+    button.append(name, el("small", {}, count));
     button.dataset.group = id;
     button.addEventListener("click", () => filter(id));
     $("filters").append(button);
@@ -187,7 +180,7 @@ function renderProposals(isHost) {
     const button = el("button", { type: "button", className: "btn", attrs: { "data-game": id, "aria-label": `${label}: ${games[id].name}` } }, label);
     button.addEventListener("click", () => (isHost ? act("choose", { game: id }) : act("propose", { game: mine ? null : id })));
     return el("li", {},
-      el("div", { className: "cover" }, scene(id)),
+      el("div", { className: "cover" }, scene(id, true)),
       el("div", { className: "what" }, el("b", {}, games[id].name), el("small", {}, `by ${names}`)),
       button);
   }));
@@ -204,7 +197,7 @@ function render() {
     shownGame = state.game;
     lobby = lobbyFor(state.game, act, site);
     $("settings").replaceChildren(...lobby.elements);
-    $("cover").replaceChildren(scene(state.game));
+    $("cover").replaceChildren(scene(state.game, true));
   }
   lobby.show(state.lobby, isHost, state.language, state);
   setText($("title"), isHost ? game.name : `${hostName} picked ${game.name}`);

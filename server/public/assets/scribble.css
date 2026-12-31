@@ -1,5 +1,11 @@
-/* The drawing game. Colours, buttons and dialogs come from style.css. */
+/* The drawing game. Buttons and dialogs come from style.css, the colours from TONES.scribble in scene-parts.js. */
 .scribble {
+  --page: #141140;
+  --panel: #2a2573;
+  --line: #6e64f2;
+  --ink: #fff8ec;
+  --soft: #c9c6f0;
+  --sun: #ffd23f;
   --good: #7ddb9a;
   --good-back: #26533a;
   --gap: 0.6rem;
@@ -21,6 +27,17 @@
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* The line behind everything */
+.ground {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+.ground svg {
+  height: 100%;
 }
 
 /* Time, word and round */
@@ -259,6 +276,18 @@ canvas {
   transform: none;
   transition-delay: 0s;
 }
+.overlay > :not(.art) {
+  position: relative;
+}
+.art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.art svg {
+  height: 100%;
+}
 .overlay h1 {
   font: 2.5rem/1.1 Bagel, sans-serif;
   letter-spacing: normal;
@@ -348,16 +377,18 @@ canvas {
 }
 .place1 .step {
   height: 8.5rem;
-  background: var(--red);
+  background: var(--sun);
+  color: #1f1f26;
 }
 .place1 .step small {
-  color: #fff;
+  color: inherit;
 }
 .place2 {
   order: -1;
 }
 .place2 .step {
   height: 6rem;
+  background: #4a41c9;
 }
 
 /* Tools */

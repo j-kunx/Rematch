@@ -1,6 +1,7 @@
 import { cardFace } from "./cards.js";
 import { bust } from "./character.js";
 import { drawing, icon } from "./drawing.js";
+import { ace, at as put, BONE, BONE_DARK, chip, COAL, COAL_LIGHT, dot, heart, RED, RED_DARK, spade, stand, SUN, TONES, visor } from "./scene-parts.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
 
@@ -24,18 +25,13 @@ const upper = (text) => text[0].toUpperCase() + text.slice(1);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 // --- Cards ---
-let ids = 0;
-/** The back: a woven lattice with a spade in the middle */
-function back() {
-  const id = `lattice${++ids}`;
-  const picture = drawing("0 0 70 100", `
-    <defs><pattern id="${id}" width="8" height="8" patternUnits="userSpaceOnUse" x="3" y="2"><path d="M4 0 8 4 4 8 0 4z" fill="none" stroke="#ffd2c4" stroke-width="1"/><circle cx="4" cy="4" r="1" fill="#ffd2c4"/></pattern></defs>
-    <rect x="4" y="4" width="62" height="92" rx="4.500" fill="#b52a17"/>
-    <rect x="8" y="8" width="54" height="84" rx="2" fill="url(#${id})" stroke="#ffd2c4" stroke-width="1.400"/>
-    <path d="M35 29 51 50 35 71 19 50z" fill="#b52a17" stroke="#ffd2c4" stroke-width="1.800"/>
-    <path d="M35 38c3 5 10 9 10 15 0 5-6 6-8 3 0 3 1 4 3 6H30c2-2 3-3 3-6-2 3-8 2-8-3 0-6 7-10 10-15z" fill="#ffd2c4"/>`);
-  return el("span", "card back", picture);
-}
+/** The back: one big diamond with a spade in it, and a darker side like everything on the table */
+const back = () =>
+  el("span", "card back", drawing("0 0 70 100", `
+    <rect x="5" y="5" width="60" height="90" rx="4.500" fill="${RED}"/>
+    <path d="M65 5v85.500a4.500 4.500 0 0 1-4.500 4.500H9.500z" fill="${RED_DARK}"/>
+    <path d="M35 17 57 50 35 83 13 50z" fill="${BONE}"/>
+    <g transform="translate(35 51) scale(.62)">${spade(RED_DARK)}</g>`));
 /** A card that can be turned over. */
 function makeCard() {
   const turning = el("span", "turning down", back());
@@ -63,24 +59,24 @@ function makeCard() {
 }
 
 // --- Chips ---
-const CHIPS = [[25000, "#2b2c33"], [5000, "#d9772b"], [1000, "#e3b62f"], [500, "#7a4bb3"], [100, "#2c2d33"], [50, "#2b72c4"], [10, "#cf3b26"]];
+/** Worth, colour, and the same colour in the shade */
+const CHIPS = [[25000, "#f05a96", "#a11f56"], [5000, "#ff7a2e", "#b83216"], [1000, SUN, "#c98a10"], [500, "#976df2", "#4f2a9e"], [100, COAL_LIGHT, COAL], [50, "#2f6fe0", "#163f8f"], [10, RED, RED_DARK]];
 /** Chips worth this much, piled up in columns of five. */
 function chips(amount, most = 5) {
   const pile = [];
   let rest = amount;
-  for (const [worth, color] of CHIPS) {
+  for (const [worth, ...color] of CHIPS) {
     for (; rest >= worth && pile.length < most; rest -= worth) pile.push(color);
   }
   const columns = [];
   while (pile.length) columns.push(pile.splice(0, 5));
   const high = 8 * (columns[0]?.length ?? 0) + 26;
-  const one = (color, x, y) => `
-    <path d="M${x} ${y}v8a20 11 0 0 0 40 0v-8z" fill="${color}"/>
-    <path d="M${x} ${y}v8a20 11 0 0 0 40 0v-8" fill="none" stroke="#0005" stroke-width="1"/>
-    <path d="M${x + 5} ${y + 7}l5 2.500v8l-5-2.500zM${x + 17} ${y + 11}h6v8h-6zM${x + 30} ${y + 9.5}l5-2.500v8l-5 2.500z" fill="#fff"/>
+  const one = ([color, shade], x, y) => `
+    <path d="M${x} ${y}v8a20 11 0 0 0 40 0v-8z" fill="${shade}"/>
+    <path d="M${x + 5} ${y + 7}l5 2.500v8l-5-2.500zM${x + 17} ${y + 11}h6v8h-6zM${x + 30} ${y + 9.5}l5-2.500v8l-5 2.500z" fill="${BONE_DARK}"/>
     <ellipse cx="${x + 20}" cy="${y}" rx="20" ry="11" fill="${color}"/>
-    <ellipse cx="${x + 20}" cy="${y}" rx="17" ry="9.200" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="7 6.800"/>
-    <ellipse cx="${x + 20}" cy="${y}" rx="12" ry="6.200" fill="#fff3" stroke="#fff8" stroke-width="1"/>`;
+    <ellipse cx="${x + 20}" cy="${y}" rx="17" ry="9.200" fill="none" stroke="${BONE}" stroke-width="4.500" stroke-dasharray="7 6.800"/>
+    <ellipse cx="${x + 20}" cy="${y}" rx="11" ry="5.700" fill="${shade}"/>`;
   const markup = columns.map((column, i) => column.map((color, n) => one(color, i * 43 + 1, high - 21 - n * 8)).join("")).join("");
   const width = Math.max(1, columns.length) * 43;
   const picture = drawing(`0 0 ${width} ${high}`, markup);
@@ -438,11 +434,16 @@ $("show").addEventListener("click", () => socket.emit("show"));
 $("back").addEventListener("click", () => socket.emit("back"));
 
 // --- Before and after the game ---
+/** Cards and chips on a bright circle, with the dealer or room for the winner in the middle */
+const scene = (dealer) => drawing("0 0 480 300", dot(240, 150, 146, TONES.poker[1]) +
+  (dealer ? stand({ skin: "grey", hair: "hat", eyes: visor, mouth: "grin", rim: BONE }, 236, 300, 270, -3) : "") +
+  put(394, 196, 15, ace(heart, RED), 1.25) + put(86, 196, -15, ace(spade, COAL), 1.25) + put(98, 66, -20, chip("#2f6fe0"), 0.9) + put(392, 62, 18, chip(RED), 0.9));
 function renderOverlay() {
   const { phase, ranking, hands, players } = state;
   $("overlay").hidden = phase !== "ready" && phase !== "end";
   if (phase === "ready") {
     $("overlay").replaceChildren(
+      el("div", "scene", scene(true)),
       el("h1", "", "Shuffle up and deal"),
       el("p", "", `Texas hold'em with ${number(players[0]?.chips ?? 0)} chips each`),
       el("p", "", hands ? `Whoever has won the most after ${hands} hands wins. Out of chips? You get new ones.` : "Lose all your chips and you are out. The last one at the table wins."));
@@ -452,7 +453,7 @@ function renderOverlay() {
     const list = el("ol", "ranking", ...others.map((one, i) => el("li", "", el("span", "", `${i + 2}`), el("span", "face", bust(one.avatar)), el("b", "", one.name), el("span", "", net(one)))));
     const wins = first && player(first.id)?.wins;
     $("overlay").replaceChildren(
-      ...(first ? [el("div", "portrait", bust(first.avatar))] : []),
+      ...(first ? [el("div", "portrait", scene(false), bust(first.avatar))] : []),
       el("h1", "", first ? `${first.name} wins!` : "Nobody wins"),
       el("p", "", [first && net(first) && `${net(first)} chips`, wins && `${wins} ${wins === 1 ? "win" : "wins"} in this room`].filter(Boolean).join(", ")),
       list);

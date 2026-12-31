@@ -283,6 +283,9 @@
 
 /* Between the races, and at the end */
 #overlay {
+  --page: #091a3e;
+  --panel: #183672;
+  --soft: #b9c6e2;
   position: fixed;
   z-index: 3;
   inset: 0;
@@ -470,8 +473,11 @@
 }
 .podium .step1 .block {
   height: 23vh;
-  background: #c48a17;
-  color: #fff;
+  background: #ffd23f;
+  color: #1f1f26;
+}
+.podium .step1 .block b {
+  color: inherit;
 }
 .podium .step3 .block {
   height: 12vh;

@@ -1,127 +1,74 @@
-import { INK, creature, dot, line, shape } from "./character.js";
+// The pictures of the games and the crowd on the home page. How to draw a new one: docs/art-direction.md.
+// No style attributes, the site's CSP blocks them.
 import { drawing } from "./drawing.js";
+import {
+  BONE, BONE_DARK, COAL, COAL_LIGHT, OUTLINE, RED, RED_DARK, RED_LIGHT, STEEL, SUN, TONES, ace, at, back, bomb, box,
+  burst, can, chip, crate, creature, curve, cyclops, dot, goggles, headphones, heart, hex, home, joy, key, line,
+  mascot, mic, number, open, pencil, pin, pixels, rays, say, shape, snake, spade, stand, tankBody, tile, visor,
+} from "./scene-parts.js";
 
-// The pictures of the games and of the crew on the home page. No style attributes, the site's CSP blocks them.
+const wide = (y, fill) => box(-900, y, 2300, 900, fill);
+const flash = "#fff1b8", cool = "#c9f1ff";
 
-/** A character standing on `bottom`, `size` wide. */
-const who = (avatar, x, bottom, size, turn = 0) =>
-  `<g transform="translate(${x} ${bottom}) rotate(${turn}) scale(${size / 200}) translate(-100 -198)">${creature(avatar)}</g>`;
-/** Puts a drawing that is centred on 0, 0 somewhere else. */
-const at = (x, y, turn, body, scale = 1) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${scale})">${body}</g>`;
-const box = (x, y, w, h, fill, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
-const ground = (y, fill) => box(-1500, y, 3400, 1500, fill);
-const say = (text, size, fill = "#fff", y = size * 0.35) => `<text y="${y}" text-anchor="middle" font-family="Bagel" font-size="${size}" fill="${fill}">${text}</text>`;
-const curve = (d, color, width) => line(d, width, color);
-
-// Things the characters hold or stand next to, centred on 0, 0
-const card = (inner, fill = "#fffdf7") => box(-42, -60, 84, 120, fill, 11) + inner;
-const back = card(box(-33, -51, 66, 102, "#d23a22", 6) + shape("M0-34L20 0 0 34-20 0z", "#ffb3a3"));
-const heart = shape("M0 26C-34 2-26-24-10-24-3-24 0-18 0-14 0-18 3-24 10-24 26-24 34 2 0 26z", "#d23a22");
-const spade = shape("M0-28C28-4 30 16 14 18 7 19 3 14 2 11L8 28H-8L-2 11C-3 14-7 19-14 18-30 16-28-4 0-28z", INK);
-const bomb = (inner = "") => curve("M34-62C46-84 62-88 78-80", "#e8d3a8", 9) + at(80, -80, 0, shape("M0-26L7-9 24-13 12 1 24 15 6 11 0 28-7 11-24 15-12 1-24-13-7-9z", "#ffd43b") + dot(0, 0, 8, "#fff")) + `<rect x="18" y="-76" width="32" height="24" rx="5" fill="#4d4f5a" transform="rotate(28 34 -64)"/>` + dot(0, 0, 70, "#26262d") + shape("M-48-22C-42-42-26-52-10-54-4-54-4-46-10-45-24-42-34-34-39-19-42-13-50-15-48-22z", "#666975") + inner;
-const pin = (color) => shape("M0 0C-8-22-34-36-34-64A34 34 0 0 1 34-64C34-36 8-22 0 0z", color) + dot(0, -64, 13, "#fff");
-const pencil = box(-13, -130, 26, 130, "#ffc93c") + box(-4, -130, 8, 130, "#ffe08a") + box(-13, -150, 26, 14, "#c9ccd4") + box(-13, -168, 26, 20, "#ff8fa8", 7) + shape("M-13 0H13L0 34z", "#f3d9b1") + shape("M-5 21H5L0 34z", INK);
-const chips = (n, color) => Array.from({ length: n }, (_, i) => box(-34, -i * 14 - 14, 68, 13, color, 5) + box(-22, -i * 14 - 14, 10, 13, "#fff") + box(12, -i * 14 - 14, 10, 13, "#fff")).join("");
-const crate = box(-40, -40, 80, 80, "#c98a4b", 6) + box(-28, -28, 56, 56, "#a96d33") + curve("M-24-24L24 24M24-24L-24 24", "#e0a566", 11);
-const flag = box(-4, -190, 8, 190, "#fffdf7", 4) + shape("M4-188L78-162 4-134z", "#ff5a45");
-const mic = box(-6, 0, 12, 260, "#c9ccd4") + box(-17, -44, 34, 60, "#3b3d47", 10) + dot(0, -58, 32, "#c9ccd4") + curve("M-28-68H28M-31-56H31M-27-44H27", "#8b909c", 4);
-const note = dot(0, 0, 15, "#fff") + box(9, -66, 7, 66, "#fff") + shape("M9-66C22-60 38-54 36-32 30-42 22-44 9-44z", "#fff");
-const key = (letter, fill = "#fffdf7") => box(-37, -30, 74, 74, "#b9bfcc", 13) + box(-37, -38, 74, 70, fill, 13) + at(0, -4, 0, say(letter, 38, INK));
-
-/** Each game's picture, 400 by 400. The edges get cropped, so what matters stays in the middle. */
+/** Each game's picture, 480 by 400 with room around it. The title covers everything below y = 270. */
 const scenes = {
-  geobingo: { color: "#1c7f58", draw: () =>
-    dot(200, 185, 150, "#2b9a6d") + who([3, 0, 4, 9], 195, 300, 240) +
-    shape("M20 262l90-24 90 24 90-24 90 24v150H20z", "#fff3d6") + shape("M110 238l90 24v150h-90zM290 238l90 24v150h-90z", "#ecd9ae") +
-    curve("M20 330C90 300 130 350 200 320S320 300 380 330", "#ffb84d", 16) + curve("M150 250C160 300 130 350 150 410M300 245C280 300 320 350 300 410", "#7fc4e8", 11) +
-    at(318, 326, 8, pin("#e5402a")) + at(86, 344, -8, pin("#3f7fe0"), 0.75) +
-    at(248, 170, 0, curve("M30 32L66 76", "#5b3a1f", 17) + `<circle r="42" fill="#dff4ff" fill-opacity=".55" stroke="#fffdf7" stroke-width="11"/>`) },
-  geoduel: { color: "#8a7414", draw: () =>
-    who([4, 8, 9, 7], 108, 218, 165, -14) + who([1, 7, 9, 13], 292, 218, 165, 14) + dot(200, 345, 175, "#4aa9e0") +
-    shape("M70 270c40-50 80-40 100-20s-10 40-30 50 0 50-30 60-70-40-40-90zM230 210c50-10 100 30 120 80s-40 40-60 20-20-20-50-30-40-60-10-70zM200 350c30-10 70 10 60 50h-80c-10-20 0-40 20-50z", "#7cc65a") +
-    at(130, 305, -10, pin("#e5402a"), 1.1) + at(275, 300, 10, pin("#5a55cf"), 1.1) },
-  scribble: { color: "#5a55cf", draw: () =>
-    ground(340, "#46419f") + who([6, 2, 0, 0], 200, 235, 215) + `<g transform="rotate(-3 200 260)">` + box(62, 178, 276, 190, "#fffdf7", 8) +
-    curve("M130 320c-14-40 0-74 14-94l18 24c14-5 28-5 42 0l20-24c14 26 20 60 6 94-22 22-78 22-100 0z", "#e5402a", 8) + curve("M160 278v6M200 278v6M174 300c4 6 10 6 13 0 4 6 10 6 13 0M124 292l-32-8M124 304l-32 4M240 292l28-8M240 304l28 4", "#3a6fd8", 7) + `</g>` + at(306, 268, 34, pencil, 1.05) },
-  beatguess: { color: "#c9356f", draw: () =>
-    dot(200, 200, 172, "#2a2029") + `<circle cx="200" cy="200" r="150" fill="none" stroke="#4a3a48" stroke-width="5"/><circle cx="200" cy="200" r="128" fill="none" stroke="#4a3a48" stroke-width="5"/>` +
-    who([5, 11, 6, 4], 200, 345, 280) + curve("M118 190C112 62 288 62 282 190", "#fffdf7", 17) + box(92, 166, 42, 78, "#ffd04d", 18) + box(266, 166, 42, 78, "#ffd04d", 18) + at(62, 132, -12, note, 1.1) + at(338, 118, 14, note, 1.3) + at(350, 300, 0, note, 0.8) },
-  fuse: { color: "#b5620f", draw: () =>
-    ground(318, "#8f4b08") + who([0, 11, 0, 3], 118, 325, 220, -8) + who([2, 11, 4, 8], 318, 325, 170, 10) + at(208, 262, 0, bomb(at(0, 4, 0, say("SCH", 50))), 1.25) },
-  golf: { color: "#2272a8", draw: () =>
-    shape("M-1500 250C-900 200-300 300 60 240S420 200 1900 260V1900H-1500z", "#5cb84f") + shape("M-1500 320C-700 280-100 340 200 300S900 330 1900 300V1900H-1500z", "#4aa140") +
-    `<ellipse cx="300" cy="318" rx="42" ry="13" fill="#1d4a1c"/>` + at(300, 318, 0, flag, 1.15) + who([4, 9, 10, 9], 122, 330, 220) + curve("M176 246L226 340", "#e4e7ee", 9) + shape("M220 330l34 10c6 12-6 16-32 12z", "#8b909c") + dot(268, 346, 13, "#fff") },
-  luegen: { color: "#96399c", draw: () =>
-    ground(330, "#762a7c") + who([7, 10, 11, 12], 200, 325, 290) + shape("M282 118c10 16 14 24 6 32-9 8-22-2-17-14z", "#9fe0ff") + shape("M306 160c7 11 9 17 4 22-6 5-15-1-12-10z", "#9fe0ff") +
-    [-34, -17, 0, 17, 34].map((a) => `<g transform="translate(200 440) rotate(${a}) translate(0 -152)">${back}</g>`).join("") },
-  wordhints: { color: "#983c62", draw: () =>
-    who([1, 4, 2, 2], 200, 232, 200) + [["MOON", 88, 250, -5, "#fff3d6"], ["FISH", 200, 244, 2, "#ff8a6b"], ["KING", 312, 250, 5, "#fff3d6"], ["TREE", 92, 328, 3, "#7cc0ff"], ["BANK", 204, 324, -3, "#fff3d6"], ["", 314, 330, -4, "#33262c"]].map(([w, x, y, r, f]) => at(x, y, r, box(-52, -34, 104, 68, f, 9) + say(w, 29, "#3a2230"))).join("") +
-    at(314, 322, -12, `<ellipse cx="-13" cy="-22" rx="11" ry="21" fill="#dff4ff" transform="rotate(-24 -13 -22)"/><ellipse cx="11" cy="-22" rx="11" ry="21" fill="#dff4ff" transform="rotate(20 11 -22)"/><ellipse rx="33" ry="20" fill="#ffd04d"/>` + curve("M-9-18V18M8-18V18", INK, 8) + dot(-22, -4, 4)) },
-  poker: { color: "#16777f", draw: () =>
-    who([8, 5, 10, 12], 200, 296, 265) + `<ellipse cx="200" cy="400" rx="340" ry="130" fill="#7a4a26"/><ellipse cx="200" cy="408" rx="318" ry="120" fill="#1f9a62"/>` +
-    at(170, 300, -12, card(at(0, 4, 0, spade, 1.2) + at(-28, -42, 0, say("A", 24, INK)))) + at(238, 304, 10, card(at(0, 4, 0, heart, 1.2) + at(-28, -42, 0, say("A", 24, "#d23a22")))) + at(72, 346, 0, chips(5, "#e5402a")) + at(334, 346, 0, chips(7, "#3a6fd8")) + at(350, 362, 0, chips(2, "#ffb71f")) },
-  curves: { color: "#4b7a1f", draw: () =>
-    box(-1500, -1500, 3400, 3400, "#26331a") + curve("M-1200 330C-600 330-60 350 60 300S130 110 220 90 330 130 320 190", "#ff5a45", 26) + curve("M1500 60C900 60 420 20 350 60S270 230 190 230 80 180 92 120", "#4db4ff", 26) + curve("M-1200 420C-300 420 330 440 350 340S260 270 220 320", "#ffd04d", 26) +
-    who([6, 0, 9, 7], 318, 256, 108, 0) + who([1, 11, 0, 4], 92, 136, 108, 0) + who([3, 2, 7, 3], 212, 372, 108, 0) },
-  turf: { color: "#2b6f8f", draw: () =>
-    shape("M-1500 250C-700 190-200 240 20 226 120 218 150 262 168 318 184 368 150 420 60 440L-1500 1900z", "#a8431f") + shape("M-1500 226C-700 166-200 216 20 202 120 194 150 238 168 294 184 344 150 396 60 416L-1500 1900z", "#ff8a2b") +
-    shape("M1900-1500V170C900 200 420 190 330 160 250 130 236 60 262-20L300-1500z", "#5a9a1c") + shape("M1900-1500V146C900 176 420 166 330 136 250 106 236 36 262-44L300-1500z", "#97df34") +
-    curve("M120 330C190 380 330 380 344 300 352 250 300 236 262 250", "#ffc08a", 30) + curve("M290 90C240 150 150 170 110 110", "#cdf59a", 30) +
-    who([6, 0, 9, 7], 246, 322, 150, -8) + who([0, 11, 0, 4], 96, 156, 135, 8) },
-  blast: { color: "#b03a2a", draw: () =>
-    ground(290, "#8c2a1c") + shape("M200 40l28 76 70-50-22 82 100 0-80 54 80 60-104-10 14 84-66-56-46 76-16-88-92 40 50-76-96-22 88-40-62-68 90 18z", "#ffb71f") + shape("M200 110l16 50 48-20-18 46 60 18-60 24 22 48-52-22-20 48-22-48-52 18 24-46-58-22 60-20-22-48 52 20z", "#fff0b0") +
-    at(62, 306, 0, crate) + at(62, 228, 6, crate, 0.9) + at(346, 306, 0, crate) + who([0, 11, 4, 5], 270, 345, 170, 14) + at(150, 292, 0, bomb(), 0.8) },
-  tanks: { color: "#5f6b2c", draw: () =>
-    dot(320, 105, 42, "#f2d467") + shape("M-1500 330C-600 330-160 330 0 316 80 306 90 290 160 290S280 300 330 250 430 200 520 230 1000 330 1900 300V1900H-1500z", "#8a5a34") +
-    `<path d="M214 168C270 60 350 90 372 196" fill="none" stroke="#fffdf7" stroke-width="7" stroke-dasharray="2 17" stroke-linecap="round"/>` + who([5, 8, 11, 2], 128, 250, 165) + `<g transform="translate(10 214) rotate(-32 160 12)">${box(160, 0, 100, 24, "#3f6d3a", 10)}</g>` + box(66, 206, 124, 52, "#4f8a48", 20) + box(36, 246, 184, 34, "#5fa056", 14) + box(28, 266, 200, 42, "#2f3326", 21) + [54, 91, 128, 165, 202].map((x) => dot(x, 287, 13, "#8b909c")).join("") },
-  sketchphone: { color: "#7a4fc0", draw: () =>
-    ground(320, "#633ca5") + who([3, 6, 5, 6], 92, 325, 185) + who([4, 1, 3, 10], 312, 325, 185) + curve("M158 270C185 300 215 300 242 270", "#fffdf7", 5) + at(148, 262, 62, box(-20, -26, 40, 52, "#c9ccd4", 6) + box(-20, -14, 40, 24, "#e5402a")) + at(252, 262, -62, box(-20, -26, 40, 52, "#c9ccd4", 6) + box(-20, -14, 40, 24, "#3a6fd8")) +
-    shape("M112 52h176c14 0 22 8 22 20v66c0 12-8 20-22 20H176l-34 28 6-28h-36c-14 0-22-8-22-20V72c0-12 8-20 22-20z", "#fffdf7") + curve("M130 128c0-26 22-34 42-32 14 2 20 12 18 22h-60zM136 128v12M180 128v12M190 104c10-14 20-4 14 6", "#3f9b46", 6) + at(256, 108, 0, say("?", 72, "#e5402a")) },
-  punchline: { color: "#a8541a", draw: () =>
-    shape("M130-400H270L390 350H10z", "#c9702c") + `<ellipse cx="200" cy="350" rx="190" ry="38" fill="#e59a4e"/>` + who([9, 0, 1, 11], 215, 356, 265) + at(112, 232, 0, mic, 0.95) + at(334, 116, 12, shape("M-52-34h104c10 0 16 6 16 16v36c0 10-6 16-16 16H0l-34 26 6-26h-24c-10 0-16-6-16-16v-36c0-10 6-16 16-16z", "#fffdf7") + say("HA", 46, "#d23a22"), 0.95) },
-  imposter: { color: "#4a5568", draw: () =>
-    ground(325, "#394252") + who([5, 7, 7, 3], 78, 318, 190) + who([5, 7, 7, 3], 322, 318, 190) + dot(200, 200, 118, "#ffd04d") +
-    `<g transform="translate(200 345) scale(1.3) translate(-100 -198)">${shape("M36 198c-14 0-20-12-14-24 8-14 24-18 24-40 0-10-6-18-6-34 0-36 24-56 60-56s61 20 60 56c0 16-7 24-6 34 1 22 18 26 25 40 5 12-1 24-15 24z", "#17181d")}${line("M100 56c-2-14 2-22 0-34", 6, "#17181d")}${shape("M100 28C88 6 66 6 56 14c6 18 26 24 44 14zM100 24c8-22 30-24 42-16-4 20-24 28-42 16z", "#17181d")}${shape("M62 84l30 12c-4 14-26 12-30-12zM138 84l-30 12c4 14 26 12 30-12z", "#fff")}</g>` + at(200, 290, 0, say("?", 74)) },
-  lastcard: { color: "#b32b52", draw: () =>
-    who([1, 11, 0, 1], 200, 290, 265) + [["7", "#2f86d8", -30], ["3", "#3f9b46", -10], ["7", "#e8a80f", 10], ["1", "#e5402a", 30]].map(([n, c, a], i) => `<g transform="translate(200 470) rotate(${a}) translate(0 ${i === 3 ? -200 : -176})">${box(-50, -72, 100, 144, "#fffdf7", 14)}${box(-41, -63, 82, 126, c, 9)}${at(0, 0, 0, say(n, 78))}</g>`).join("") },
-  stadtlandfluss: { color: "#1b7a8c", draw: () =>
-    dot(300, 92, 38, "#ffd04d") + shape("M170 270c60-120 100-130 150-60s110 10 400 60v80H170z", "#5cb84f") + shape("M250 200l58-92 70 104z", "#8b93a6") + shape("M285 144l23-36 26 40-14 8-12-10-12 8z", "#fff") +
-    box(24, 120, 62, 170, "#ffb08a") + box(90, 78, 56, 212, "#fff3d6") + box(150, 150, 54, 140, "#ff7f66") + [[38, 140], [60, 140], [38, 172], [60, 172], [38, 204], [60, 204], [102, 98], [124, 98], [102, 130], [124, 130], [102, 162], [124, 162], [102, 194], [124, 194], [164, 170], [184, 170], [164, 202], [184, 202]].map(([x, y]) => box(x, y, 11, 17, "#31505c")).join("") +
-    shape("M-1500 262C-400 240 200 290 420 262S1000 250 1900 262V1900H-1500z", "#4db4e8") + who([4, 5, 5, 8], 236, 372, 190) + shape("M-1500 330C-400 316 140 346 250 330S900 320 1900 330V1900H-1500z", "#2f93cf") + curve("M40 300h50M330 296h44M60 366h64M300 362h54", "#a5ddf7", 7) },
-  typerace: { color: "#3565b8", draw: () =>
-    curve("M-60 130H60M-90 175H30M-40 220H50", "#7fa8ea", 9) + ground(292, "#274f96") + who([0, 2, 9, 5], 262, 268, 195, 13) + who([4, 7, 0, 10], 108, 262, 160, 11) + ["Q", "W", "E", "R", "T"].map((l, i) => at(36 + i * 82, 296, 0, key(l, i === 3 ? "#ffd04d" : undefined))).join("") + ["A", "S", "D", "F", "G"].map((l, i) => at(58 + i * 82, 378, 0, key(l))).join("") },
-  cloudstead: { color: "#5f9a98", draw: () => {
-    const tile = (x, y, fill) => at(x, y, 0, `<path d="M0-92L80-46V46L0 92-80 46V-46z" fill="#efe2c2" stroke="#efe2c2" stroke-width="16" stroke-linejoin="round"/><path d="M0-84L73-42V42L0 84-73 42V-42z" fill="${fill}"/>`);
-    const home = (x, y, fill, scale) => at(x, y, 0, box(-26, -30, 52, 44, "#fffdf7") + shape("M-36-26L0-60 36-26z", fill) + box(-8, -10, 16, 24, "#22333b"), scale);
-    return tile(40, 90, "#b4cb7c") + tile(200, 90, "#5c9468") + tile(360, 90, "#cf8460") + tile(-40, 228, "#93a5b1") + tile(120, 228, "#e6c063") + tile(280, 228, "#b4cb7c") + tile(440, 228, "#5c9468") + tile(40, 366, "#cf8460") + tile(200, 366, "#93a5b1") + tile(360, 366, "#e6c063") +
-      who([7, 3, 0, 5], 200, 300, 230) + home(86, 316, "#d9573f", 1.25) + home(318, 316, "#2f6fb3", 1.25) + at(306, 104, 0, shape("M-40 18C-66 18-66-14-40-16-38-46-4-50 8-30 28-40 48-24 44-4 60 2 58 18 44 18z", "#22333b") + shape("M4 18L-14 42H-2L-8 62 16 34H4L12 18z", "#eda320"));
-  } },
+  geobingo: ([, b, d]) => dot(290, 170, 188, b) + shape("M-60 300l150-60 120 44 130-50 220 60v300H-60z", "#fff0cd") + shape("M90 240l120 44v300H90zM340 234l220 60v290H340z", "#e6d2a4") + curve("M-20 330C90 280 200 360 420 290", "#ff9d3c", 13) +
+    stand({ skin: "yellow", hair: "propeller", eyes: open({ look: [-8, 4], xs: [70, 124] }), mouth: "grin" }, 282, 340, 300, 3) + at(326, 176, 0, curve("M44 46L104 112", d, 28) + curve("M44 46L104 112", "#8a4b22", 18) + dot(0, 0, 66, COAL) + dot(0, 0, 54, BONE) + dot(-12, 8, 27) + dot(-20, -4, 8, BONE) + curve("M-38-22C-32-34-22-42-10-44", "#bfe6f5", 8)) + at(84, 282, -10, pin(), 2),
+  geoduel: ([, b, d]) => shape("M-400-400H300L180 900H-400z", b) + stand({ skin: "blue", hair: "fire", eyes: open({ look: [10, 2], brow: "fierce" }), mouth: "grit", rim: BONE }, 92, 330, 285, 7) + stand({ skin: "pink", hair: "horns", eyes: open({ look: [-10, 2], brow: "fierce" }), mouth: "shout", light: "right", rim: BONE }, 388, 330, 285, -7) +
+    dot(240, 440, 176, d) + dot(240, 440, 164, "#3fa9ea") + shape("M120 330c40-50 90-40 104-14s-12 42-34 50-6 60-40 60-60-50-30-96zM270 300c50-8 100 40 116 92s-50 20-68 6-60-80-48-98z", "#6fc94f") + at(240, 284, 0, pin(), 1.45),
+  scribble: ([, b, d]) => curve("M-60 250C40 40 130 40 120 150S20 250 90 90 270-20 300 80 200 240 330 60 520 40 560 160", b, 26) + stand({ skin: "orange", hair: "antennae", eyes: open({ look: [7, 6], brow: "up" }), mouth: "tongue" }, 190, 340, 300, -4) +
+    at(306, 300, 38, box(-9, -194, 40, 230, `${d}`, 6), 1.55) + at(306, 292, 38, pencil(), 1.65) + curve("M168 330C120 300 60 330-20 296", BONE, 13),
+  beatguess: ([, b, d]) => rays(240, 175, 14, b) + dot(240, 180, 192, d) + [164, 138].map((r) => `<circle cx="240" cy="180" r="${r}" fill="none" stroke="#7a2a4c" stroke-width="5"/>`).join("") +
+    stand({ skin: "mint", hair: undefined, eyes: joy, mouth: "shout", over: headphones(SUN, "#d99a12") }, 240, 338, 306, -5) + at(66, 128, -14, dot(0, 0, 22, BONE) + box(13, -98, 10, 98, BONE) + shape("M13-98C34-90 58-80 54-46 44-62 32-66 13-66z", BONE)) + at(410, 116, 12, dot(-26, 0, 18, BONE) + dot(30, -8, 18, BONE) + box(-17, -76, 9, 76, BONE) + box(39, -84, 9, 76, BONE) + shape("M-17-76L48-86V-66L-17-56z", BONE)),
+  posterguess: ([, b, d]) => rays(320, 130, 12, b) + at(312, 146, 7, box(-112, -128, 236, 270, d, 6) + box(-120, -136, 236, 270, BONE, 6) + `<g transform="translate(-108 -124)">${pixels(26.6)}</g>`) + stand({ skin: "lilac", hair: "spaghetti", eyes: goggles({ look: [11, -5] }), mouth: "ooh", light: "right", rim: flash }, 118, 338, 280, 6),
+  crosswired: ([, b, d]) => shape("M-400 40L900-100V120L-400 260z", b) + stand({ skin: "lilac", hair: "sprout", eyes: () => box(30, 70, 140, 36, COAL, 5) + shape("M160 78l40-14-10 24 14 16-40-6z", COAL), mouth: "grit", rim: cool }, 72, 330, 238, -7) + stand({ skin: "orange", hair: "plaster", eyes: open({ look: [-9, 6], brow: "worry" }), mouth: "none", light: "right", rim: cool, over: `<g transform="rotate(-5 100 140)">${box(58, 126, 84, 30, STEEL, 3)}</g>` }, 408, 330, 238, 7) +
+    stand({ skin: "yellow", eyes: open({ look: [0, 10], r: 25, xs: [74, 126], brow: "worry" }), mouth: "shout", rim: cool, over: headphones(COAL, "#000") }, 240, 296, 262) + box(126, 226, 228, 180, COAL, 16) + box(144, 240, 192, 60, "#4a0f08", 7) + at(240, 270, 0, say("0:07", 52, "#ff5a40")) +
+    curve("M-40 180C80 300 100 190 170 236", RED, 13) + curve("M520 170C420 300 380 190 312 236", SUN, 13),
+  fuse: ([, b]) => rays(414, 62, 13, b) + stand({ skin: "green", hair: "sprout", eyes: open({ look: [10, -6], r: 26, xs: [72, 126], brow: "worry" }), mouth: "shout", light: "right", rim: flash }, 128, 334, 290, -9) + at(330, 196, 4, bomb(at(0, 8, 0, say("SCH", 52)), COAL, SUN), 1.55),
+  golf: ([, b, d]) => dot(120, 120, 150, b) + shape("M-600 230C-200 190 120 250 300 220S800 190 1100 230V1200H-600z", "#4fb544") + shape("M-600 300C-200 270 160 320 340 292S800 280 1100 300V1200H-600z", "#2f8f3a") + at(404, 236, 4, box(-4, -216, 9, 216, BONE, 4) + shape("M5-214L-96-180 5-146z", RED) + shape("M5-172L-60-168 5-146z", RED_DARK)) +
+    stand({ skin: "pink", hair: "horns", eyes: open({ look: [10, 9], brow: "fierce" }), mouth: "sly", rim: BONE }, 150, 326, 288, 5) + curve("M236 176L298 300", STEEL, 13) + shape("M286 286l62 8c10 20-8 28-54 22z", COAL_LIGHT) + dot(380, 280, 40, "#1c6a28") + dot(376, 268, 40, BONE) + shape("M396 233a40 40 0 0 1-30 74c26-12 40-44 30-74z", BONE_DARK) + [[360, 256], [376, 250], [366, 272], [383, 268]].map(([x, y]) => dot(x, y, 4, BONE_DARK)).join(""),
+  luegen: ([, b]) => shape("M150-300H330L480 900H0z", b) + stand({ skin: "cream", hair: "hat", eyes: open({ look: [-13, 1], brow: "cocky" }), mouth: "sly" }, 214, 326, 290, -3) + [-26, -9, 8, 25].map((a, i) => `<g transform="translate(330 500) rotate(${a}) translate(0 -238) scale(1.25)">${i === 2 ? ace(spade, COAL) : back(RED, RED_LIGHT)}</g>`).join(""),
+  wordhints: ([, b, d]) => dot(240, 150, 180, b) + stand({ skin: "blue", hair: "cone", eyes: cyclops({ look: [8, 14] }), mouth: "none", rim: flash }, 240, 292, 300) + tile("MOON", 70, 190, -5, BONE, COAL, BONE_DARK, 1.2) + tile("KING", 410, 190, 5, BONE, COAL, BONE_DARK, 1.2) + tile("FISH", 240, 218, 0, RED, "#fff", RED_DARK, 1.42) + wide(286, d),
+  poker: ([, b, d]) => dot(240, 130, 190, b) + stand({ skin: "grey", hair: "hat", eyes: visor, mouth: "grin", rim: BONE }, 232, 322, 296, -3) + `<ellipse cx="240" cy="470" rx="520" ry="190" fill="${d}"/>` + at(386, 238, 15, ace(heart, RED), 1.4) + at(84, 240, -15, ace(spade, COAL), 1.4) + at(76, 84, -20, chip("#2f6fe0"), 1.05) + at(420, 78, 18, chip(RED), 1.05) + at(236, 306, 0, chip("#2f6fe0"), 1),
+  curves: ([, b]) => [[60, 60, SUN], [240, 250, "#ff8fd0"], [452, 238, "#4fe3d0"], [30, 190, "#c08bff"], [254, 44, SUN]].map(([x, y, c]) => dot(x, y, 20, b) + dot(x, y, 11, c)).join("") + snake("M700-60C480-60 470 90 372 92S300 90 278 96", 278, 100, 172, "#3fb0ff", "#0e4f8a", "#93d5ff", 1.4) + snake("M-300 360C-80 380-10 330 40 260S90 190 130 178", 138, 180, -14, RED, "#7a1808", RED_LIGHT, 1.6),
+  turf: ([, b, d]) => shape("M-600 160C-200 120 40 150 90 230S60 380 0 900H-600z", "#d9621a") + shape("M-600 140C-200 100 40 130 90 210S60 360 0 900H-600z", "#ff9434") + curve("M70 262C170 330 420 330 432 200 440 90 370 48 300 74", d, 62) + curve("M70 246C170 314 420 314 432 184 440 74 370 32 300 58", "#ffc08a", 56) + stand({ skin: "orange", hair: "banana", eyes: open({ look: [-10, 3], brow: "fierce" }), mouth: "grin", rim: flash }, 246, 262, 250, -10),
+  blast: ([, b]) => at(250, 170, 0, burst(330, 13, 0.56, b, 0.2) + burst(220, 13, 0.56, SUN, 0.35) + burst(150, 11, 0.6, "#fff3c4")) + at(52, 96, -24, crate, 0.95) + at(74, 262, 9, crate, 1.05) + at(440, 262, -14, crate, 0.95) + stand({ skin: "green", hair: "horns", eyes: open({ look: [9, -8], brow: "fierce" }), mouth: "grin", light: "right", rim: flash }, 214, 338, 282, -5) + at(374, 146, 10, bomb("", COAL, SUN), 1.08),
+  tanks: ([, b, d]) => dot(110, 120, 96, SUN) + shape("M-600 300C-100 230 160 320 340 262S800 200 1100 260V1200H-600z", "#7a4b28") + shape("M-600 330C-100 290 200 340 400 296S900 270 1100 300V1200H-600z", "#553117") + stand({ skin: "mint", hair: "cone", eyes: open({ look: [10, -4], brow: "fierce" }), mouth: "shout", light: "right", rim: flash }, 156, 262, 236, -3) + at(218, 214, -22, box(0, -18, 158, 36, d, 10) + box(0, -18, 158, 15, "#456b36", 8) + box(140, -24, 28, 48, "#456b36", 6)) + at(412, 134, 0, burst(82, 10, 0.5, RED) + burst(54, 9, 0.5, SUN) + dot(0, 0, 17, BONE)) + at(42, 246, -2, tankBody("#456b36", "#6d9c4e", "#456b36"), 1.18),
+  sketchphone: ([, b, d]) => shape("M240-400L900-400V900H240z", b) + stand({ skin: "yellow", hair: "fish", eyes: joy, mouth: "shout", rim: BONE }, 84, 334, 268, 6) + stand({ skin: "blue", hair: "mop", eyes: open({ look: [-8, 0], r: 26, xs: [74, 126], brow: "up" }), mouth: "ooh", light: "right", rim: BONE }, 404, 334, 268, -6) + curve("M196 246C226 254 262 254 290 178", BONE, 6) + at(168, 246, 84, can(RED, RED_DARK), 1.15) + at(308, 160, -80, can(SUN, "#d99a12"), 1.15),
+  punchline: ([, b]) => shape("M200-300H320L520 900H20z", b) + `<ellipse cx="270" cy="350" rx="260" ry="48" fill="#ffc27a"/>` + stand({ skin: "blue", hair: "spaghetti", eyes: joy, mouth: "shout", rim: flash }, 286, 338, 296, 7) + at(130, 176, 14, mic(), 1.5) + at(436, 74, 12, say("HA", 74, BONE)) + at(52, 70, -14, say("HA", 54, BONE)),
+  imposter: ([, b]) => rays(240, 170, 10, b) + stand({ skin: "mint", hair: "sprout", eyes: open({ look: [9, 2], brow: "worry" }), mouth: "smile", rim: BONE }, 76, 326, 232, -5) + stand({ skin: "mint", hair: "sprout", eyes: open({ look: [-9, 2], brow: "worry" }), mouth: "smile", light: "right", rim: BONE }, 404, 326, 232, 5) +
+    stand({ dark: ["#15161d", "#0b0b10", "#15161d"], hair: undefined, rim: RED, mouth: "none", eyes: () => shape("M54 78l38 14c-4 19-34 17-38-14zM146 78l-38 14c4 19 34 17 38-14z", BONE) + shape("M60 128c26 12 54 12 80 0-4 22-20 32-40 32s-36-10-40-32z", BONE) + line("M74 134v18M87 137v21M100 138v22M113 137v21M126 134v18M64 144c24 8 48 8 72 0", 4, "#15161d"), over: line("M100 60V32", 7, "#15161d") + shape("M100 30C88 6 64 6 54 16c6 20 28 26 46 14zM100 26c8-24 32-26 44-18-4 22-26 30-44 18z", RED) }, 240, 342, 308),
+  lastcard: ([, b]) => rays(330, 190, 12, b) + stand({ skin: "blue", hair: "egg", eyes: open({ look: [9, 4], brow: "fierce" }), mouth: "shout", light: "right", rim: flash }, 138, 336, 290, -6) + at(344, 164, 13, number("1", "#ffb400"), 2.05),
+  stadtlandfluss: ([, b, d]) => dot(380, 90, 62, SUN) + shape("M200 300L370 96 560 300z", "#57698c") + shape("M370 96l52 56-26 14-22-18-26 20-22-14z", BONE) + [[-24, 90, 84, RED], [66, 30, 72, "#fff0cd"], [420, 150, 90, "#ff9d3c"]].map(([x, y, w, c]) => box(x, y, w, 400, c) + Array.from({ length: 8 }, (_, r) => [0.2, 0.6].map((k) => box(x + w * k, y + 18 + r * 34, 13, 19, d)).join("")).join("")).join("") +
+    stand({ skin: "green", hair: "fish", eyes: open({ look: [7, 5], brow: "fierce" }), mouth: "grin", rim: BONE }, 246, 330, 278, 4) + shape("M-600 280C-200 256 100 306 260 280S700 262 1100 284V1200H-600z", "#2f9fe0") + curve("M10 306h64M380 300h70", "#a5ddf7", 9),
+  cloudstead: ([, b, d]) => shape("M-900-400H1400V92H-900z", d) + shape("M70 96C10 96 10 30 66 26 70-34 160-40 182 6 230-26 290 0 286 46 330 50 330 96 290 96z", "#5b7f86") + shape("M330 60L270 170H314L290 260 392 140H344L372 60z", SUN) + hex(40, 300, "#e6b93f", 1.25) + hex(230, 300, "#6fc25a", 1.25) + hex(420, 300, "#d9693f", 1.25) + stand({ skin: "cream", hair: "fire", eyes: open({ look: [9, -7], r: 24, xs: [74, 126], brow: "up" }), mouth: "shout", light: "right", rim: flash }, 176, 316, 268, -4) + at(400, 262, 3, home(RED, RED_DARK), 1.8),
+  typerace: ([, b, d]) => shape("M-300 70L330 44-300 100zM-300 150L300 140-300 186zM-300 226L260 214-300 256z", b) + stand({ skin: "pink", hair: "mop", eyes: open({ look: [10, 0], brow: "worry" }), mouth: "grit", rim: BONE }, 112, 236, 214, 14) + stand({ skin: "green", hair: "fire", eyes: open({ look: [11, 0], brow: "fierce" }), mouth: "tongue", rim: BONE }, 320, 252, 262, 15) + ["Q", "W", "E", "R", "T"].map((l, i) => at(26 + i * 108, 258, 0, l === "R" ? key(l, RED, "#fff", RED_DARK) : key(l), 1.3)).join(""),
 };
 
-/** A game's picture. It fills its box and crops what does not fit. */
-export function scene(game) {
-  const { color, draw } = scenes[game];
-  const picture = drawing("0 0 400 400", box(-1500, -1500, 3400, 3400, color) + draw());
-  picture.setAttribute("preserveAspectRatio", "xMidYMid slice");
+/** A game's picture. It fills its box and crops what does not fit. `still` comes closer, for places without a title on it. */
+export function scene(game, still) {
+  const tones = TONES[game];
+  const picture = drawing(still ? "8 4 464 363" : "-44 8 568 474", box(-1200, -1200, 2880, 2880, tones[0]) + scenes[game](tones));
+  picture.setAttribute("preserveAspectRatio", "xMidYMin slice");
   return picture;
 }
+/** The deep tone of a game's picture, which its title stands on. */
+export const deepTone = (game) => TONES[game][2];
 
-// Character, place and size. The small ones stand in front.
+// --- The crowd on the home page: x is where they stand ---
+const behind = [[90, 330], [300, 390], [500, 430], [1100, 430], [1300, 390], [1510, 330]];
+const put = (body, x, size) => `<g class="hop"><g transform="translate(${x} 440) scale(${size / 200}) translate(-100 -198)">${body}</g></g>`;
 const crew = [
-  [[2, 7, 3, 0], 130, 330], [[0, 8, 9, 7], 385, 380], [[8, 5, 10, 12], 1215, 380], [[6, 1, 2, 9], 1475, 330],
-  [[1, 0, 4, 8], 250, 250], [[4, 2, 0, 10], 580, 300], [[5, 11, 6, 3], 1040, 300], [[3, 3, 7, 2], 1350, 250],
+  [{ skin: "lilac", hair: "antennae", eyes: cyclops({ look: [12, -4] }), mouth: "grin" }, 196, 290], [{ skin: "yellow", hair: "banana", eyes: open({ look: [9, -4], brow: "cocky" }), mouth: "sly" }, 404, 345],
+  [{ skin: "pink", hair: "horns", eyes: open({ look: [9, -5], brow: "up" }), mouth: "tongue" }, 590, 262], [{ skin: "mint", eyes: joy, mouth: "shout", light: "right", over: headphones(SUN, "#d99a12") }, 1010, 262],
+  [{ skin: "grey", hair: "hat", eyes: visor, mouth: "grin", light: "right" }, 1196, 345], [{ skin: "green", hair: "fire", eyes: open({ look: [-9, -4], brow: "fierce" }), mouth: "grit", light: "right" }, 1404, 290],
 ];
 
 /** The crowd on the home page. `show` puts the player's own character in the middle, in the group with the class "mine". */
 export function crowd() {
-  const hand = [back, card(at(0, 4, 0, heart, 1.2)), card(at(0, 4, 0, spade, 1.2))];
-  const picture = drawing("0 0 1600 460", `
-    ${crew.map(([avatar, x, size]) => `<g class="hop">${who(avatar, x, 470, size)}</g>`).join("")}
-    ${at(505, 335, -20, flag, 0.9)}${at(120, 395, -24, pencil, 1.1)}${at(278, 420, 0, bomb(), 0.62)}
-    ${hand.map((one, i) => `<g transform="translate(1210 510) rotate(${i * 26 - 26}) translate(0 -118)">${one}</g>`).join("")}
-    ${at(1000, 340, 14, mic, 0.8)}${at(1500, 445, 6, pin("#3f7fe0"), 1.3)}
-    <g class="hop mine"></g>`);
+  const picture = drawing("0 -52 1600 472", behind.map(([x, size]) => put(shape(OUTLINE, "#b52d18"), x, size)).join("") +
+    crew.map(([who, x, size]) => put(mascot(who), x, size)).join("") + `<g class="hop mine"></g>`);
   picture.setAttribute("preserveAspectRatio", "xMidYMax slice");
   const mine = picture.querySelector(".mine");
-  return { picture, mine, show: (avatar) => (mine.innerHTML = who(avatar, 800, 470, 410)) };
+  return { picture, mine, show: (avatar) => (mine.innerHTML = at(800, 440, 0, `<g transform="translate(-100 -198)">${creature(avatar)}</g>`, 1.95)) };
 }

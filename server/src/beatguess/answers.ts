@@ -5,14 +5,14 @@ export type Verdict = "right" | "close" | "wrong";
 const ARTICLE = /^(the|a|an|der|die|das|ein|eine) (?=.)/;
 
 /** Lower case, without accents and punctuation, as single words. */
-function simplify(text: string): string {
+export function simplify(text: string): string {
   return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ß", "ss")
     .replace(/(?<=\p{L})!(?=\p{L})/gu, "i").replace(/(?<=\p{L})\$(?=\p{L})/gu, "s") // P!nk, Ke$ha
     .replace(/['’`´.]/g, "").replace(/[&+]/g, " and ").replace(/\bund\b/g, "and")
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 /** All ways to write a text, without spaces: with and without its first article, and "ä" as "a" and "ae". */
-function spellings(text: string): string[] {
+export function spellings(text: string): string[] {
   const umlauts = text.normalize("NFC").toLowerCase().replace(/[äöü]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue" })[c]!);
   return [...new Set([text, umlauts].flatMap((way) => {
     const simple = simplify(way);

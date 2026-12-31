@@ -1,5 +1,12 @@
-/* The card game. Colours, buttons and dialogs come from style.css, the cards from cards.css. */
+/* The card game. Buttons and notices come from style.css, the cards from cards.css. The look of the interface follows docs/art-direction.md. */
 .luegen {
+  /* TONES.luegen, then BONE, COAL and SUN from scene-parts.js */
+  --ground: #842a9c;
+  --light: #b655d0;
+  --deep: #26082e;
+  --bone: #fff8ec;
+  --coal: #1f1f26;
+  --sun: #ffd23f;
   --back: #96399c;
   --card: 4.3rem;
   display: grid;
@@ -8,7 +15,8 @@
   overflow: hidden;
 }
 #sound {
-  --key: var(--panel);
+  --key: var(--ground);
+  color: var(--bone);
   position: fixed;
   z-index: 3;
   top: 0.6rem;
@@ -66,7 +74,7 @@
   white-space: nowrap;
 }
 #players .holder .name {
-  color: #ffd04d;
+  color: var(--sun);
 }
 #players .count {
   color: var(--soft);
@@ -89,8 +97,8 @@
   bottom: calc(100% - 1.1rem);
   padding: 0.1rem 0.6rem;
   border-radius: 9px;
-  background: var(--ink);
-  color: var(--page);
+  background: var(--bone);
+  color: var(--coal);
   font-weight: 750;
   white-space: nowrap;
 }
@@ -167,7 +175,7 @@
   animation: pop 260ms 650ms ease-out backwards;
 }
 #shown.lie strong {
-  color: var(--logo);
+  color: #ff8a72;
 }
 #shown.truth strong {
   color: #8fdc6a;
@@ -183,7 +191,8 @@
   gap: 0.6rem;
   min-height: 14.5rem;
   padding: 0.9rem 12px calc(1rem + env(safe-area-inset-bottom));
-  background: var(--panel);
+  background: var(--deep);
+  color: var(--bone);
   text-align: center;
 }
 #mine.empty {
@@ -197,11 +206,11 @@
 #clock i {
   display: block;
   height: 100%;
-  background: var(--soft);
+  background: var(--light);
   transform-origin: 0 50%;
 }
 .turn #clock i {
-  background: #ffd04d;
+  background: var(--sun);
 }
 #task {
   min-height: 1.5rem;
@@ -209,7 +218,7 @@
   font-weight: 700;
 }
 #news {
-  color: #ffd04d;
+  color: var(--sun);
   font-weight: 650;
 }
 #news:empty {
@@ -225,12 +234,12 @@
   min-width: 2.6rem;
   height: 2.4rem;
   border-radius: 9px;
-  background: var(--page);
+  background: var(--ground);
   font: 1.25rem/1 Bagel, sans-serif;
 }
 #ranks button[aria-pressed="true"] {
-  background: #ffd04d;
-  color: #26272b;
+  background: var(--sun);
+  color: var(--coal);
 }
 #ranks button:disabled {
   opacity: 0.3;
@@ -251,8 +260,19 @@
   display: none;
 }
 #actions .btn {
+  --edge: #d9cfbe;
+  background: var(--bone);
+  color: var(--coal);
   min-height: 2.75rem;
   font-size: 1.125rem;
+}
+#actions .go {
+  background: var(--red);
+  box-shadow: 0 3px 0 var(--red-dark);
+  color: #fff;
+}
+#actions .btn:active {
+  box-shadow: none;
 }
 #hand {
   display: flex;
@@ -285,7 +305,7 @@
   transform: translateY(-0.8rem);
 }
 #hand button[aria-pressed="true"] .card {
-  box-shadow: 0 0 0 3px #ffd04d, 0 2px 4px #0005;
+  box-shadow: inset calc(var(--card) * -0.035) calc(var(--card) * -0.035) 0 #d9cfbe, 0 0 0 3px var(--sun);
 }
 @media (hover: hover) {
   #hand button[aria-pressed="false"]:hover {
@@ -293,6 +313,11 @@
   }
 }
 
+#connection {
+  border-color: var(--ground);
+  background: var(--deep);
+  color: var(--bone);
+}
 #overlay {
   position: fixed;
   z-index: 2;
@@ -302,15 +327,35 @@
   justify-items: center;
   gap: 0.6rem;
   padding: 1rem;
-  background: #03081df2;
+  background: var(--deep);
+  color: var(--bone);
   text-align: center;
+  overflow: hidden;
+}
+/* The beam of light from the game's picture */
+#overlay::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--ground);
+  clip-path: polygon(32% 0, 68% 0, 108% 100%, -8% 100%);
+}
+/* Rises from the bottom edge, below the text */
+.cheat {
+  position: absolute;
+  inset: auto 0 0;
+  height: 34%;
+}
+.cheat svg {
+  height: 100%;
 }
 #overlay h1 {
   font: 2.8rem/1.1 Bagel, sans-serif;
   letter-spacing: normal;
 }
 #overlay p {
-  color: var(--soft);
+  color: #f0d9f5;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -406,6 +451,11 @@
     min-width: 2.3rem;
     height: 2.2rem;
     font-size: 1.1rem;
+  }
+}
+@media (max-height: 560px) {
+  .cheat {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

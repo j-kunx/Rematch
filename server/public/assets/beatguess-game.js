@@ -1,5 +1,6 @@
 import { bust } from "./character.js";
-import { icon } from "./drawing.js";
+import { drawing, icon } from "./drawing.js";
+import { at, BONE, box, dot, headphones, joy, rays, shape, stand, SUN, TONES } from "./scene-parts.js";
 import { io } from "./socket.io.js";
 import { play } from "./sounds.js";
 
@@ -183,6 +184,20 @@ function renderPlayers() {
 }
 
 // --- The stage ---
+// The picture behind it. The rays always show, the listener only while everyone waits for a song.
+{
+  const [ground, light, deep] = TONES.beatguess;
+  const back = drawing("-500 -500 1000 1000", rays(0, 0, 14, "#420d27", 2400));
+  back.setAttribute("preserveAspectRatio", "xMidYMid slice");
+  const listener = drawing("0 0 480 330",
+    dot(240, 200, 192, ground) + dot(240, 200, 180, deep) + [164, 138].map((r) => `<circle cx="240" cy="200" r="${r}" fill="none" stroke="${light}" stroke-width="5"/>`).join("") +
+    stand({ skin: "mint", eyes: joy, mouth: "shout", over: headphones(SUN, "#d99a12") }, 240, 344, 280, -5) +
+    at(60, 170, -14, dot(0, 0, 22, BONE) + box(13, -98, 10, 98, BONE) + shape("M13-98C34-90 58-80 54-46 44-62 32-66 13-66z", BONE)) +
+    at(414, 158, 12, dot(-26, 0, 18, BONE) + dot(30, -8, 18, BONE) + box(-17, -76, 9, 76, BONE) + box(39, -84, 9, 76, BONE) + shape("M-17-76L48-86V-66L-17-56z", BONE)));
+  listener.setAttribute("preserveAspectRatio", "xMidYMax meet");
+  listener.classList.add("listener");
+  $("art").append(back, listener);
+}
 function maskElement(mask) {
   const parts = mask.split(" ").map((part) => {
     const letters = [...part];
@@ -241,6 +256,7 @@ function renderStage() {
   if (key === stageShown) return;
   stageShown = key;
   $("show").className = `show ${phase}`;
+  $("art").className = `art ${phase}`;
   $("show").replaceChildren(...stage());
 }
 

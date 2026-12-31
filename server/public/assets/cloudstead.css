@@ -1,16 +1,16 @@
-/* Cloudstead. One surface everywhere: cream paper with slate text, on a soft teal sea. All distances are multiples of 8px. */
+/* Cloudstead. One surface everywhere: cream paper with dark teal text, on a teal sea. Shadows are flat, see docs/art-direction.md. All distances are multiples of 8px. */
 .cloudstead {
   color-scheme: light;
-  --paper: #fbf5e6;
-  --paper-2: #f1e8d2;
-  --rule: #dccfb1;
-  --text: #22333b;
-  --quiet: #5d6b6e;
-  --main: #1f5a60;
-  --focus: #1f5a60;
+  --paper: #fff8ec;
+  --paper-2: #f5e8cb;
+  --rule: #d9cfbe;
+  --text: #062624;
+  --quiet: #4c5f5c;
+  --main: #0f5f57;
+  --focus: #0f5f57;
   height: 100dvh;
   overflow: hidden;
-  background: #6fa5a3;
+  background: #278076;
   color: var(--text);
   font-size: 1rem;
   line-height: 1.35;
@@ -24,7 +24,7 @@
 .cloudstead .surface {
   border-radius: 16px;
   background: var(--paper);
-  box-shadow: 0 1px 0 #fff8 inset, 0 8px 24px #17363b40;
+  box-shadow: 0 5px 0 #114f49;
 }
 .swatch {
   flex: none;
@@ -152,7 +152,7 @@
   padding: 16px;
   font-size: 0.9375rem;
   scrollbar-width: thin;
-  scrollbar-color: #22333b60 transparent;
+  scrollbar-color: #9bb0ab transparent;
 }
 .log section + section {
   margin-top: 16px;
@@ -307,7 +307,7 @@
   white-space: nowrap;
 }
 .dock .main:hover {
-  background: #17474c;
+  background: #0a4640;
 }
 .dock .main:disabled {
   opacity: 0.45;
@@ -548,7 +548,7 @@
 .players em {
   padding: 0 8px;
   border-radius: 99px;
-  background: #eda32040;
+  background: #ffe08a;
   color: var(--text);
   font-size: 0.75rem;
   font-style: normal;
@@ -663,7 +663,7 @@
   place-items: center;
   padding: 16px;
   overflow: auto;
-  background: #17363b80;
+  background: #062624b3;
 }
 .card {
   display: grid;
@@ -680,9 +680,29 @@
 }
 .card ul li {
   padding-left: 16px;
-  border-left: 4px solid #d8c49a;
+  border-left: 4px solid #ffb71c;
 }
+.card h1,
+.card .stars {
+  font-family: Bagel, sans-serif;
+  font-weight: 400;
+}
+/* The winner in front of rays */
 .card .winner {
+  position: relative;
+  overflow: hidden;
+  height: 96px;
+  border-radius: 12px;
+  background: #278076;
+}
+.winner .rays {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.winner > :last-child {
+  position: relative;
   width: 96px;
 }
 .card .rank {

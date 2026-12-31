@@ -10,25 +10,15 @@
     <script src="/assets/curves-game.js" type="module"></script>
   </head>
   <body class="curves">
+    <canvas id="view" role="img" aria-label="The arena with all snakes"></canvas>
+    <ol id="ranking" aria-label="Longest snakes"></ol>
+    <p id="time" hidden></p>
     <button class="key" type="button" id="sound"></button>
-    <main id="stage">
-      <div id="field" hidden>
-        <canvas id="trails"></canvas>
-        <canvas id="top" role="img" aria-label="The field with everyone's lines"></canvas>
-        <div id="count" aria-hidden="true"></div>
-        <div id="banner" role="status" hidden></div>
-      </div>
-    </main>
-    <aside id="side">
-      <div id="goal"><h1 id="round"></h1><p id="target"></p></div>
-      <ol id="players" aria-label="Points"></ol>
-      <p id="news"></p>
-      <ul id="legend" aria-label="Power-ups" hidden></ul>
-    </aside>
-    <div id="pads" aria-hidden="true">
-      <span id="left"></span>
-      <span id="right"></span>
-    </div>
+    <canvas id="map" aria-hidden="true"></canvas>
+    <p id="mine" hidden></p>
+    <ul id="news" aria-live="polite"></ul>
+    <button class="key" type="button" id="sprint" aria-label="Sprint"></button>
+    <div id="banner" role="status" hidden></div>
     <div id="overlay" aria-live="polite" hidden></div>
     <div class="notices"><p id="connection" role="status"></p></div>
   </body>

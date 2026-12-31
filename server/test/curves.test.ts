@@ -4,45 +4,127 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import { io } from "socket.io-client";
-import Field from "../src/curves/field.ts";
+import { ANGLE, layBody, LEAST, lengthOf, PLACE, radiusOf, START, step } from "../public/assets/curves-rules.js";
+import { loadConfig } from "../src/config.ts";
+import Arena from "../src/curves/arena.ts";
 import Game from "../src/curves/game.ts";
 import curves from "../src/curves/index.ts";
-import { FLAG, type FieldEvent, type Frame, KINDS, type Round, type State } from "../src/curves/protocol.ts";
+import type { ArenaView, State, Tick } from "../src/curves/protocol.ts";
 import { changeCurves, type CurvesSettings, defaultCurves } from "../src/curves/settings.ts";
-import { loadConfig } from "../src/config.ts";
 import { attachGame } from "../src/module.ts";
 import type { Person } from "../src/rooms.ts";
 import { Sessions } from "../src/session.ts";
 
-// The page's own code. In a variable, because the type check only knows the server's files.
-const motion = "../public/assets/curves-motion.js";
-const { Track } = await import(motion);
-const NO_PEN = { segment() {}, crash() {}, clear() {} };
-
 /** The same "random" numbers in every run. */
 function dice(seed = 7) {
   return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let n = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    n = (n + Math.imul(n ^ (n >>> 7), 61 | n)) ^ n;
-    return ((n ^ (n >>> 14)) >>> 0) / 2 ** 32;
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
   };
 }
-/** A field without a countdown and items, with lines where the test wants them. */
-function field(places: Partial<Field["lines"][number]>[], options = {}) {
-  const one = new Field(places.map((_, i) => ({ id: String(i), team: i })), { speed: 1, powerups: "off", random: dice(), count: 0, ...options });
-  places.forEach((place, i) => Object.assign(one.lines[i]!, { gapAt: 1e6 }, place));
+const SPEED = 0.4;
+const RIGHT = 0;
+const DOWN = Math.PI / 2;
+const LEFT = Math.PI;
+type Place = { x: number; y: number; to: number; side?: number; mass?: number; awake?: boolean };
+/** Snakes at these places, without any food. */
+function arena(...places: Place[]) {
+  const one = new Arena({ radius: 60, speed: SPEED, food: false, random: dice() });
+  places.forEach(({ x, y, to, side, mass = START, awake = true }, slot) => {
+    const snake = one.spawn(slot, side ?? slot + 1, { x, y });
+    const body = layBody({ x, y, angle: to, mass });
+    Object.assign(snake, { angle: to, goal: to, mass, awake, body, long: lengthOf(mass) });
+  });
   return one;
 }
-const run = (one: Field, ticks: number) => {
-  for (let i = 0; i < ticks; i++) one.step();
+const run = (one: Arena, ticks: number) => {
+  for (let i = 0; i < ticks; i++) one.next();
 };
-const crashes = (one: Field) => one.log.filter((event) => event[0] === "crash");
-/** Places an item right on a line's end. */
-const give = (one: Field, i: number, kind: (typeof KINDS)[number]) => {
-  one.put(kind, one.lines[i]!.x, one.lines[i]!.y);
-  one.step();
-};
+
+test("whoever runs into a body is out, and the other one is not", () => {
+  const one = arena({ x: 0, y: -6, to: DOWN }, { x: 6, y: 0, to: RIGHT, awake: false });
+  run(one, 30);
+  assert.deepEqual(one.take().events, [[0, 1, "body"]]);
+  assert.ok(one.snakes.get(1)!.alive);
+});
+
+test("two heads that meet are both out, and the edge is deadly", () => {
+  const heads = arena({ x: -8, y: 0, to: RIGHT }, { x: 8, y: 0, to: LEFT });
+  run(heads, 40);
+  assert.deepEqual(heads.take().events, [[0, 1, "head"], [1, 0, "head"]]);
+
+  const edge = arena({ x: 50, y: 0, to: RIGHT });
+  run(edge, 40);
+  assert.deepEqual(edge.take().events, [[0, -1, "edge"]]);
+});
+
+test("one's own body and teammates are no danger", () => {
+  const one = arena({ x: 0, y: 0, to: RIGHT, mass: 400 });
+  for (let i = 0; i < 200; i++) {
+    one.steer(0, one.tick + 1, Math.round(Math.atan2(Math.sin(i / 5), Math.cos(i / 5)) * ANGLE), false);
+    one.next();
+  }
+  assert.deepEqual(one.take().events, []);
+  const team = arena({ x: 0, y: -6, to: DOWN, side: 1 }, { x: 6, y: 0, to: RIGHT, side: 1, awake: false });
+  run(team, 60);
+  assert.deepEqual(team.take().events, []);
+});
+
+test("eating makes a snake longer and wider", () => {
+  const one = arena({ x: 0, y: 0, to: RIGHT });
+  for (let x = 3; x < 13; x++) one.put(x, 0.5, 5);
+  const far = one.food.size;
+  one.put(5, 20, 5);
+  run(one, 40);
+  const snake = one.snakes.get(0)!;
+  assert.equal(snake.mass, START + 50);
+  assert.equal(one.food.size, 1);
+  assert.equal(one.take().eaten.length, far * 2);
+  run(one, 60);
+  assert.ok(Math.abs(snake.long - lengthOf(snake.mass)) < 1, `${snake.long}`);
+  assert.ok(radiusOf(snake.mass) > radiusOf(START));
+  assert.ok(lengthOf(snake.mass) > lengthOf(START) + 5);
+});
+
+test("a sprint is faster, costs length and leaves food behind", () => {
+  const one = arena({ x: -50, y: 0, to: RIGHT, mass: 40 }, { x: -50, y: 20, to: RIGHT, mass: 40 });
+  one.steer(0, 1, 0, true);
+  run(one, 60);
+  const [fast, slow] = [one.snakes.get(0)!, one.snakes.get(1)!];
+  assert.ok(fast.x - slow.x > 15);
+  assert.ok(fast.mass < 35);
+  assert.equal(slow.mass, 40);
+  assert.ok(one.food.size > 5);
+  fast.mass = LEAST;
+  const { x } = fast;
+  run(one, 10);
+  assert.ok(Math.abs(fast.x - x - 10 * SPEED) < 0.01, "too small to sprint");
+  assert.equal(fast.mass, LEAST);
+});
+
+test("a crash turns the snake into food where its body was", () => {
+  const one = arena({ x: 50, y: 0, to: RIGHT, mass: 300 });
+  run(one, 40);
+  const food = [...one.food.values()];
+  const worth = food.reduce((sum, piece) => sum + piece.worth, 0);
+  assert.ok(worth > 180 && worth < 300, `${worth}`);
+  assert.ok(food.every(({ x, y, side }) => side === 1 && Math.abs(y) < 2 && Math.hypot(x, y) < 60));
+  assert.ok(food.some(({ x }) => x < 20));
+});
+
+test("the page moves a snake exactly like the server", () => {
+  const one = arena({ x: 0, y: 0, to: RIGHT, mass: 100 });
+  const copy = { x: 0, y: 0, angle: RIGHT, goal: RIGHT, mass: 100, boost: false };
+  one.steer(0, 5, 2000, false);
+  for (let tick = 1; tick <= 40; tick++) {
+    one.next();
+    if (tick === 5) copy.goal = 2;
+    step(copy, SPEED);
+  }
+  const snake = one.snakes.get(0)!;
+  assert.ok(Math.hypot(copy.x - snake.x, copy.y - snake.y) < 1e-9);
+  assert.equal(one.places()[1], Math.round(snake.x * PLACE));
+});
 
 const person = (name: string): Person => ({ id: name.toLowerCase(), name, avatar: [0, 0, 0, 0] });
 /** A game under a fake clock. */
@@ -52,284 +134,139 @@ function setup(t: TestContext, names: string[], change: Partial<CurvesSettings> 
   const wins: Record<string, number> = {};
   let over = 0;
   const game = new Game({
-    people: names.map(person), host: names[0]!.toLowerCase(), language: "en", settings: { ...defaultCurves(), powerups: "off", ...change },
+    people: names.map(person), host: names[0]!.toLowerCase(), language: "en", settings: { ...defaultCurves(), bots: 0, ...change },
     teams: new Map(teams.map((team, i) => [names[i]!.toLowerCase(), team])),
     wins: (id) => wins[id] ?? 0, won: (id) => void (wins[id] = (wins[id] ?? 0) + 1), ended: () => over++,
     send: (id, event, data) => sent.push({ id, event, data: structuredClone(data) }),
   }, undefined, dice());
   for (const name of names) game.setOnline(name.toLowerCase(), true);
   t.after(() => game.close());
-  const line = (id: string) => game.field.lines.find((one) => one.id === id)!;
-  /** Time passes. Pages confirm what they get, except those in `asleep`. */
-  const pass = (ms: number, asleep: string[] = []) => {
-    for (let i = 0; i < ms; i += 10) {
-      t.mock.timers.tick(10);
-      if (i % 500 === 0) for (const { id } of game.players) if (!asleep.includes(id)) game.on(id, "ping", [1, 1e9]);
-    }
+  const pass = (ms: number) => {
+    for (let i = 0; i < ms; i += 10) t.mock.timers.tick(10);
   };
-  /** Someone drives into the wall now. */
-  const crash = (...ids: string[]) => {
-    for (const id of ids) Object.assign(line(id), { x: 3, y: 100 + 20 * ids.indexOf(id), angle: Math.PI, turn: 0 });
-    pass(50);
-  };
-  const score = (id: string) => game.players.find((one) => one.id === id)!.score;
+  const snake = (id: string) => game.arena.snakes.get(game.state("").people.find((one) => one.id === id)!.slot)!;
+  const crash = (id: string, by = -1) => game.arena.out(snake(id), by, by < 0 ? "edge" : "body");
   const of = (id: string, event: string) => sent.filter((one) => one.id === id && one.event === event);
-  return { game, sent, pass, crash, score, line, of, wins, over: () => over };
+  return { game, sent, pass, snake, crash, of, wins, over: () => over };
 }
 
-test("lines crash into walls, into others and into themselves", () => {
-  const wall = field([{ x: 10, y: 100, angle: Math.PI }, { x: 300, y: 300, angle: 0 }]);
-  run(wall, 20);
-  assert.deepEqual(crashes(wall).map(([, , i, , , by]) => [i, by]), [[0, -1]]);
-
-  const cross = field([{ x: 100, y: 100, angle: 0 }, { x: 130, y: 50, angle: Math.PI / 2 }]);
-  run(cross, 100);
-  assert.deepEqual(crashes(cross).map(([, , i, , , by]) => [i, by]), [[1, 0]], "the one that comes later runs into the line");
-
-  const loop = field([{ x: 300, y: 300, angle: 0, turn: 1 }]);
-  run(loop, 200);
-  const [crash] = crashes(loop);
-  assert.equal(crash![5], 0);
-  assert.ok(crash![1] > 100, "a full circle, and not its own fresh end");
-
-  const head = field([{ x: 100, y: 100, angle: 0 }, { x: 200, y: 100, angle: Math.PI }]);
-  run(head, 60);
-  assert.equal(crashes(head).length, 2);
-  assert.equal(crashes(head)[0]![1], crashes(head)[1]![1], "both at the same time");
-});
-
-test("gaps let others through, and thick or slow lines do not crash into their own end", () => {
-  const gap = field([{ x: 100, y: 100, angle: 0, gapAt: 60 }, { x: 171, y: 20, angle: Math.PI / 2 }]);
-  run(gap, 160);
-  assert.equal(crashes(gap).length, 0);
-
-  for (const turn of [1, -1] as const) {
-    const thick = field([{ x: 400, y: 300, turn }, { x: 100, y: 500, angle: 0 }]);
-    for (const kind of ["thickOthers", "slowOthers", "slowOthers"] as const) give(thick, 1, kind);
-    assert.equal(thick.lines[0]!.radius, 5);
-    run(thick, 60);
-    assert.equal(crashes(thick).length, 0);
-  }
-});
-
-test("steering in square turns, reversed, and through open walls", () => {
-  const one = field([{ x: 100, y: 100, angle: 0 }, { x: 500, y: 300, angle: 0 }]);
-  give(one, 0, "sharpSelf");
-  one.steer("0", 1, 0, 1);
-  run(one, 10);
-  assert.ok(Math.abs(one.lines[0]!.angle - Math.PI / 2) < 0.001);
-  one.steer("0", 0, 0, 2);
-  one.steer("0", -1, 0, 3);
-  run(one, 1);
-  assert.ok(Math.abs(one.lines[0]!.angle) < 0.001);
-  give(one, 0, "reverseOthers");
-  assert.equal(one.lines[1]!.flags & FLAG.reverse, FLAG.reverse);
-  assert.equal(one.lines[0]!.flags & FLAG.reverse, 0);
-  one.steer("1", 1, 0, 1);
-  run(one, 5);
-  assert.ok(one.lines[1]!.angle < 0, "right is left");
-
-  const open = field([{ x: 40, y: 100, angle: Math.PI }, { x: 300, y: 300, angle: 0 }]);
-  give(open, 0, "wallsSelf");
-  run(open, 60);
-  assert.equal(crashes(open).length, 0);
-  assert.ok(open.lines[0]!.x > open.width / 2);
-});
-
-test("flying passes over lines, and clearing removes them", () => {
-  const places = [{ x: 100, y: 100, angle: 0 }, { x: 180, y: 40, angle: Math.PI / 2 }];
-  const fly = field(places);
-  give(fly, 1, "flySelf");
-  run(fly, 80);
-  assert.equal(crashes(fly).length, 0);
-
-  const clear = field([places[0]!, { x: 180, y: 20, angle: Math.PI / 2 }]);
-  run(clear, 50);
-  give(clear, 0, "clearAll");
-  assert.ok(!clear.log.some((event) => event[1] < 51), "the log begins anew");
-  clear.lines[0]!.y = 400;
-  run(clear, 60);
-  assert.equal(crashes(clear).length, 0);
-});
-
-test("the page works out exactly what the server does", () => {
-  const kinds = new Set<string>();
-  for (let seed = 1; seed <= 12; seed++) {
-    const random = dice(seed);
-    const one = new Field(Array.from({ length: 8 }, (_, i) => ({ id: String(i), team: i })), { speed: 1.35, powerups: "many", random, count: 60 });
-    const copy = (data: unknown) => JSON.parse(JSON.stringify(data));
-    const start = (tick: number): Round => copy({ frame: 0, tick, width: one.width, height: one.height, bend: one.bend, line: one.lines.map(({ id }) => id), events: one.log });
-    const live = new Track(start(-60), NO_PEN);
-    for (let i = 1; i <= 900; i++) {
-      for (const line of one.lines) if (random() < 0.08) one.steer(line.id, (Math.floor(random() * 3) - 1) as -1 | 0 | 1, one.tick + 3, i);
-      const lucky = one.lines.find(({ alive }) => alive);
-      if (lucky && i % 50 === 0) one.put(KINDS[Math.floor(random() * KINDS.length)]!, lucky.x, lucky.y);
-      one.step();
-      if (i % 3) continue;
-      const events = one.take();
-      for (const event of events) if (event[0] === "pick") kinds.add(event[4]);
-      live.receive(one.tick, copy(events));
-      // Someone who comes in later ends up with the same
-      for (const track of i % 90 ? [live] : [live, new Track(start(one.tick), NO_PEN)]) {
-        one.lines.forEach((line, n) => {
-          assert.equal(track.lines[n].alive, line.alive);
-          if (line.alive) assert.ok(Math.hypot(track.lines[n].x - line.x, track.lines[n].y - line.y) < 0.02);
-        });
-        assert.equal(track.items.size, one.items.length);
-      }
-    }
-  }
-  assert.ok(kinds.size > 9, [...kinds].join());
-});
-
-test("points for everyone you outlive, and a lead of 2 to win", (t) => {
-  const { game, pass, crash, score, wins, over, of } = setup(t, ["Ann", "Bob", "Cat"], { target: 5 });
-  assert.ok(game.field.tick < 0);
-  pass(3600);
-  assert.ok(game.field.tick > 0);
-  crash("cat");
-  assert.deepEqual(["ann", "bob", "cat"].map(score), [1, 1, 0]);
-  crash("bob");
-  assert.deepEqual(["ann", "bob", "cat"].map(score), [2, 1, 0]);
-  assert.equal(game.phase, "scores");
-  assert.deepEqual(game.state("ann").survivors, ["ann"]);
-  // 2:1:0, 3:3:0, 4:5:0. That is enough points, but not enough ahead.
-  for (const last of ["ann", "ann"]) {
-    pass(3500 + 3600);
-    crash("cat");
-    crash(last);
-  }
-  assert.deepEqual(["ann", "bob", "cat"].map(score), [4, 5, 0]);
-  pass(3500);
-  assert.equal(game.phase, "round");
-  pass(3600);
-  crash("ann", "cat");
-  assert.equal(score("bob"), 7, "two at once");
-  pass(3500);
-  assert.equal(game.phase, "end");
+test("the longest snake wins when the time is up", (t) => {
+  const { game, pass, snake, crash, wins, over } = setup(t, ["Ann", "Bob"], { minutes: 1 });
+  assert.equal(game.phase, "ready");
+  pass(5100);
+  assert.equal(game.phase, "play");
+  snake("ann").mass = 90;
+  crash("ann", snake("bob").slot);
+  pass(100);
+  const { people } = game.state("ann");
+  assert.ok(!people[0]!.alive && people[0]!.back! > 0);
+  assert.equal(people[1]!.hits, 1);
+  pass(3100);
+  assert.ok(snake("ann").alive);
+  assert.equal(snake("ann").mass, START, "back to the start");
+  snake("bob").mass = 70;
+  pass(57_000);
+  assert.equal(game.phase, "over");
   assert.deepEqual(wins, { bob: 1 });
-  assert.deepEqual(of("ann", "state").at(-1)!.data.winners, ["bob"]);
-  pass(9900);
-  assert.equal(over(), 0);
-  pass(200);
+  pass(4100);
+  assert.equal(game.phase, "end");
+  pass(11_100);
   assert.equal(over(), 1);
 });
 
-test("teams add up their points and win together", (t) => {
-  const { game, pass, crash, wins } = setup(t, ["Ann", "Bob", "Cat", "Dan"], { teams: 2, target: 5 }, [0, 0, 1, 1]);
-  pass(3600);
-  crash("bob");
-  assert.deepEqual(game.state("ann").scores, [0, 2]);
-  assert.equal(game.players[0]!.score, 0, "nothing for outliving a teammate");
-  crash("cat", "dan");
-  assert.equal(game.phase, "scores");
-  assert.deepEqual(game.state("ann").scores, [2, 2]);
-  pass(3500 + 3600);
-  crash("cat", "dan");
-  assert.deepEqual(game.state("ann").scores, [6, 2]);
-  game.join(person("Eve"), true);
-  assert.equal(game.players.at(-1)!.team, 0);
-  pass(3500);
-  assert.equal(game.phase, "end");
-  assert.deepEqual(wins, { ann: 1, bob: 1, eve: 1 });
-});
-
-test("the target fits the number of players", (t) => {
-  assert.equal(setup(t, ["Ann", "Bob", "Cat", "Dan"]).game.state("").target, 15);
-  t.mock.timers.reset();
-  assert.equal(setup(t, ["Ann", "Bob"]).game.state("").target, 5);
-  t.mock.timers.reset();
-  assert.equal(setup(t, ["A", "B", "C", "D", "E", "F"], { teams: 2 }, [0, 0, 0, 1, 1, 1]).game.state("").target, 45);
-});
-
-test("leaving, returning and coming late", (t) => {
-  const { game, pass, crash, score, of } = setup(t, ["Ann", "Bob", "Cat"]);
-  pass(3600);
+test("without coming back the last one wins, and the computer's snakes do not count", (t) => {
+  const { game, pass, crash, wins } = setup(t, ["Ann", "Bob", "Cat"], { comeback: false, bots: 4 });
+  pass(5100);
   crash("cat");
-  game.leave("bob");
-  assert.equal(score("ann"), 2);
-  assert.equal(game.phase, "scores");
-  game.join(person("Bob"), true);
-  assert.equal(score("bob"), 1, "keeps the points");
-  game.join(person("Dan"), true);
-  assert.equal(of("dan", "round").length, 1);
-  assert.equal(new Set(game.players.map(({ color }) => color)).size, 4);
-  pass(3500);
-  assert.ok(game.field.lines.some(({ id }) => id === "dan"));
-  game.join(person("Eve"), true);
-  assert.equal(game.state("eve").players.at(-1)!.plays, false, "watches this round");
-  // A reload brings the whole field, and nothing comes twice.
-  pass(3700);
-  game.setOnline("ann", false);
-  pass(20);
+  pass(100);
+  assert.equal(game.phase, "play");
+  game.leave("cat");
+  game.join(person("Cat"), true);
+  assert.ok(!game.state("cat").people.find(({ id }) => id === "cat")!.alive, "not by leaving either");
+  crash("ann");
+  pass(100);
+  assert.equal(game.phase, "over");
+  assert.deepEqual(wins, { bob: 1 });
+});
+
+test("teams add up their lengths", (t) => {
+  const { game, pass, snake, wins } = setup(t, ["Ann", "Bob", "Cat", "Dan"], { teams: 2, minutes: 1, bots: 2 }, [0, 0, 1, 1]);
+  assert.deepEqual(game.people.map(({ side }) => side), [1, 1, 2, 2]);
+  assert.ok(game.bots.every(({ side }) => side > 4));
+  pass(64_800);
+  for (const [id, mass] of [["ann", 100], ["bob", 100], ["cat", 150], ["dan", 20]] as const) {
+    if (!snake(id).alive) game.arena.spawn(snake(id).slot, snake(id).side);
+    snake(id).mass = mass;
+  }
+  for (const { slot } of game.bots) game.arena.snakes.get(slot)!.mass = 900;
+  pass(300);
+  assert.equal(game.phase, "over");
+  assert.deepEqual(wins, { ann: 1, bob: 1 });
+});
+
+test("coming late, being away and leaving", (t) => {
+  const { game, pass, snake, of } = setup(t, ["Ann", "Bob"], { bots: 3 });
+  pass(6000);
+  game.join(person("Cat"), true);
+  assert.ok(snake("cat").alive);
+  const view: ArenaView = of("cat", "arena").at(-1)!.data;
+  assert.equal(view.snakes.length / 7, 5, "their own snake comes with the next news");
+  assert.equal(view.food.length / 5, game.arena.food.size);
+  assert.equal(new Set(game.state("").people.map(({ slot }) => slot)).size, 6);
+  // Afterwards the news lead to the same food
+  const food = new Set(view.food.filter((_, i) => i % 5 === 0));
+  const before = of("cat", "tick").length;
+  pass(2000);
   game.setOnline("ann", true);
-  const round: Round = of("ann", "round").at(-1)!.data;
-  const at = of("ann", "round").length;
-  const track = new Track(round, NO_PEN);
-  pass(500);
-  assert.equal(of("ann", "round").length, at);
-  const frames: Frame[] = of("ann", "frame").map(({ data }) => data).filter(([n]) => n > round.frame);
-  assert.equal(frames[0]![0], round.frame + 1);
-  for (const [, tick, events] of frames) track.receive(tick, events);
-  game.field.lines.forEach((line, i) => line.alive && assert.ok(Math.hypot(track.lines[i].x - line.x, track.lines[i].y - line.y) < 6));
-});
-
-test("people who are away do not stop the game, and the last one left wins", (t) => {
-  const { game, pass, wins, over } = setup(t, ["Ann", "Bob", "Cat"]);
+  for (const { data } of of("cat", "tick").slice(before) as { data: Tick }[]) {
+    data[3].forEach((id, i) => i % 5 === 0 && food.add(id));
+    data[4].forEach((id, i) => i % 2 === 0 && assert.ok(food.delete(id)));
+  }
+  assert.deepEqual([...food].sort(), [...game.arena.food.keys()].sort());
   game.setOnline("bob", false);
-  game.setOnline("cat", false);
-  for (let i = 0; i < 100 && game.phase !== "end"; i++) pass(1000);
-  assert.equal(game.phase, "end");
-  assert.deepEqual(wins, { ann: 1 });
-  pass(10_000);
-  assert.equal(over(), 1);
-
-  t.mock.timers.reset();
-  const other = setup(t, ["Ann", "Bob"]);
-  other.game.leave("bob");
-  other.pass(3600);
-  assert.equal(other.game.phase, "end");
-  other.game.leave("ann");
-  other.pass(10_000);
-  assert.equal(other.over(), 1);
+  pass(20_100);
+  assert.ok(!snake("bob").alive);
+  game.leave("cat");
+  game.leave("bob");
+  assert.equal(game.phase, "over");
 });
 
-test("a page that falls behind gets nothing more until it has caught up", (t) => {
-  const { game, pass, of, line } = setup(t, ["Ann", "Bob"]);
-  // Round and round in open space, so that the round goes on
-  const safe = () => ["ann", "bob"].forEach((id, i) => Object.assign(line(id), { x: 200 + 300 * i, y: 200, turn: 0, angle: 0 }));
-  pass(1000, ["bob"]);
-  const early = of("bob", "frame").length;
-  assert.ok(early > 15);
-  pass(3000, ["bob"]);
-  const late = of("bob", "frame").length;
-  assert.ok(late <= 41, `${late} messages`);
-  safe();
-  pass(500, ["bob"]);
-  assert.equal(of("bob", "frame").length, late);
-  assert.ok(of("ann", "frame").length > late + 20);
-  const [newest] = of("bob", "frame").at(-1)!.data;
-  game.on("bob", "ping", [1, newest - 5]);
-  assert.equal(of("bob", "round").length, 1, "still working on old messages");
-  game.on("bob", "ping", [2, newest]);
-  assert.equal(of("bob", "round").length, 2);
-  safe();
-  pass(200);
-  assert.ok(of("bob", "frame").length > late);
+test("the computer's snakes stay alive for a while and grow, and a full arena is fast enough", (t) => {
+  const names = Array.from({ length: 16 }, (_, i) => `P${i}`);
+  const { game, pass } = setup(t, names, { bots: 15 });
+  let longest = 0;
+  let crashes = 0;
+  const { onOut } = game.arena;
+  const isBot = (slot: number) => game.bots.some((bot) => bot.slot === slot);
+  game.arena.onOut = (slot, by) => {
+    if (isBot(slot)) crashes++;
+    onOut(slot, by);
+  };
+  pass(5000);
+  const start = performance.now();
+  for (let i = 0; i < 120; i++) {
+    pass(1000);
+    for (const { slot } of game.bots) longest = Math.max(longest, game.arena.snakes.get(slot)!.mass);
+  }
+  const each = (performance.now() - start) / (120 * 30);
+  t.diagnostic(`longest ${Math.round(longest)}, ${crashes} crashes of 15 in 2 minutes, ${each.toFixed(2)} ms for each tick`);
+  assert.ok(longest > 150, `${longest}`);
+  assert.ok(crashes < 60, `${crashes}`);
+  assert.ok(each < 15, `${each}`);
 });
 
 test("settings and messages are checked", () => {
   const settings = defaultCurves();
-  assert.equal(changeCurves(settings, { speed: "fast", teams: 3, target: 50 }), undefined);
-  assert.deepEqual(settings, { speed: "fast", powerups: "few", target: 50, teams: 3 });
-  for (const bad of [{ speed: "warp" }, { teams: 1 }, { target: -5 }, { other: 1 }, null]) assert.ok(changeCurves(settings, bad));
+  assert.equal(changeCurves(settings, { speed: "fast", teams: 3, bots: 0 }), undefined);
+  assert.deepEqual(settings, { ...defaultCurves(), speed: "fast", teams: 3, bots: 0 });
+  for (const bad of [{ speed: "warp" }, { teams: 1 }, { bots: 99 }, { minutes: 0 }, { other: 1 }, null]) assert.ok(changeCurves(settings, bad));
   assert.ok(curves.check!([], settings, new Map([["ann", 0], ["bob", 0]])));
-  assert.ok(!curves.events.steer!.safeParse([2, 0, 0]).success);
-  assert.ok(!curves.events.steer!.safeParse([1, 0.5, 0]).success);
-  assert.ok(curves.events.steer!.safeParse([1, -4, 7]).success);
+  const { steer } = curves.events;
+  assert.ok(steer!.safeParse([1, -3141, 1]).success);
+  for (const bad of [[1, 0], [1, 0, 2], [1, 0.5, 0], [-1, 0, 0], [1, 9999, 0]]) assert.ok(!steer!.safeParse(bad).success);
 });
 
-test("two people steer over real sockets", { timeout: 9000 }, async (t) => {
+test("two people steer over real sockets", { timeout: 15_000 }, async (t) => {
   const sessions = new Sessions(loadConfig({ SITE_PASSWORD: "correct horse", SESSION_SECRET: "s".repeat(32) }));
   const server = http.createServer();
   const host = attachGame(curves, server, sessions, { ended() {} });
@@ -345,16 +282,14 @@ test("two people steer over real sockets", { timeout: 9000 }, async (t) => {
     const session = sessions.create(name, [0, 0, 0, 0]);
     return { ...session, cookie: sessions.cookieFor(session).split(";")[0]! };
   });
-  assert.equal(host.start("ABCD", people, people[0]!.id, "en", defaultCurves(), new Map()), undefined);
+  assert.equal(host.start("ABCD", people, people[0]!.id, "en", { ...defaultCurves(), bots: 0 }, new Map()), undefined);
   const [ann, bob] = people.map(({ cookie }) => io(base, { path: "/curves/socket.io", transports: ["websocket"], forceNew: true, extraHeaders: { cookie, origin: base } }));
   t.after(() => [ann, bob].forEach((socket) => socket!.close()));
-  const [[round], [state]] = await Promise.all([once(ann as any, "round"), once(bob as any, "state")]) as [[Round], [State]];
-  for (const socket of [ann!, bob!]) socket.on("frame", ([n]: Frame) => socket.emit("ping", 1, n));
-  assert.equal(round.line.length, 2);
-  assert.equal(state.players.length, 2);
-  await new Promise<void>((done) => ann!.on("frame", ([, tick]: Frame) => tick >= 0 && done()));
-  ann!.emit("steer", 1, 0, 42);
-  await new Promise<void>((done) => bob!.on("frame", ([, , events]: Frame) => {
-    if (events.some((event: FieldEvent) => event[0] === "line" && round.line[event[2]] === people[0]!.id && event[6] === 1 && event[10] === 42)) done();
+  const [[view], [state]] = await Promise.all([once(ann as any, "arena"), once(bob as any, "state")]) as [[ArenaView], [State]];
+  assert.equal(view.bodies.length, 2);
+  assert.equal(state.people.length, 2);
+  ann!.emit("steer", 1, 1234, 1);
+  await new Promise<void>((done) => bob!.on("tick", ([tick, , snakes]: Tick) => {
+    if (tick > 1 && snakes[0] === 0 && snakes[4] === 1234 && snakes[6] === 3) done();
   }));
 });

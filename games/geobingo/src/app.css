@@ -1,11 +1,11 @@
 /* Colours, type, buttons, tickets and dialogs come from the site, so both always look the same. */
 @import "../../../server/public/assets/style.css";
 
-/* GeoBingo's own green, as on its cover */
+/* The tones of the game's picture: TONES.geobingo in the site's scene-parts.js */
 :root {
-  --green: #1c7f58;
-  --green-light: #4bb287;
-  --green-dark: #0c4a31;
+  --green: #0f7f59;
+  --green-light: #22b07c;
+  --green-dark: #052a1d;
   --green-text: #7fd6b0;
 }
 
@@ -24,6 +24,9 @@ body {
 
 .stub {
   background: var(--green);
+}
+.quiet {
+  color: var(--soft);
 }
 .lucide {
   flex: none;

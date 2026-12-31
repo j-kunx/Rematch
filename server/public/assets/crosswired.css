@@ -1,0 +1,254 @@
+/* The bomb that a blind, a deaf and a mute player defuse together. Everything else is in the 3D picture. */
+.crosswired {
+  height: 100dvh;
+  overflow: hidden;
+  background: #0a1930;
+  isolation: isolate;
+}
+#view {
+  position: relative;
+  z-index: -2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+[data-role="blind"] #view,
+[data-role="deaf"] #view,
+[data-role="mute"] #view {
+  cursor: none;
+}
+[data-role="blind"] {
+  background: #000;
+}
+#status {
+  position: fixed;
+  inset: 0.9rem auto auto 1.2rem;
+  pointer-events: none;
+  text-shadow: 0 1px 4px #000;
+}
+#status b {
+  display: block;
+  font: 1.7rem/1.1 Bagel, sans-serif;
+}
+#status span {
+  display: block;
+  font-weight: 650;
+}
+#strikes {
+  color: var(--alert);
+}
+#sound {
+  position: fixed;
+  inset: 0.8rem 0.9rem auto auto;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+#mic {
+  position: fixed;
+  inset: 0.8rem 4rem auto auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9px;
+  box-shadow: 0 0 0 calc(var(--level, 0) * 6px) #5dff7e;
+}
+#mic.off {
+  color: var(--alert);
+}
+
+#panel {
+  position: fixed;
+  inset: 0 auto 0 0;
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 0.8rem;
+  width: min(33rem, 46vw);
+  padding: 4.5rem 2rem 2rem 2.4rem;
+  overflow: auto;
+  background: linear-gradient(90deg, #0a1930f2 65%, #0a193000);
+  font-size: 1.1rem;
+}
+#panel > * {
+  max-width: 27rem;
+}
+#panel h1 {
+  font: 3rem/1.05 Bagel, sans-serif;
+  letter-spacing: normal;
+}
+#panel h2 {
+  margin-top: 0.6rem;
+}
+#panel .btn {
+  margin-top: 0.6rem;
+}
+#panel .good {
+  color: #8df09c;
+}
+#panel .bad {
+  color: var(--alert);
+}
+#panel .call {
+  padding: 0.7rem 1rem;
+  border-radius: 9px;
+  background: #ffffff1f;
+  font-weight: 700;
+}
+#panel .quiet {
+  min-height: 1.4em;
+  color: #c9d6ee;
+}
+#people {
+  position: fixed;
+  inset: auto 1.2rem 1.1rem auto;
+  display: grid;
+  gap: 0.3rem;
+  pointer-events: none;
+  text-align: right;
+  text-shadow: 0 1px 4px #000;
+}
+#people .talks b {
+  text-decoration: underline 3px #5dff7e;
+  text-underline-offset: 3px;
+}
+#people .away {
+  opacity: 0.5;
+}
+#people .ready {
+  color: #8df09c;
+}
+
+#tip {
+  position: fixed;
+  inset: 0 auto auto 0;
+  padding: 0.25rem 0.7rem;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #f0432e calc(var(--cut, 0) * 100%), #ffd04d 0);
+  color: #14130f;
+  font-weight: 750;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#callout {
+  position: fixed;
+  inset: 13% 1rem auto;
+  font: 1.9rem/1.2 Bagel, sans-serif;
+  text-align: center;
+  text-shadow: 0 2px 8px #000;
+  pointer-events: none;
+}
+#gestures {
+  position: fixed;
+  inset: auto 0 calc(0.7rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  margin: auto;
+  opacity: 0.75;
+}
+#gestures:hover {
+  opacity: 1;
+}
+.sign {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 2.6rem;
+  height: 2.6rem;
+  padding: 0 0.55rem;
+  border-radius: 8px;
+  background: #0a1930cc;
+  font-weight: 700;
+}
+.sign svg {
+  width: 1.4rem;
+}
+.sign b {
+  font: 1.35rem/1 Bagel, sans-serif;
+}
+.sign kbd {
+  color: #c2cfe6;
+  font: inherit;
+  font-size: 0.8rem;
+}
+.sign[aria-pressed="true"] {
+  background: var(--red);
+}
+@media (max-aspect-ratio: 11/10) {
+  #panel {
+    inset: auto 0 0;
+    align-content: end;
+    width: auto;
+    max-height: 66%;
+    padding: 2.5rem 1.2rem 1.2rem;
+    background: linear-gradient(0deg, #0a1930f5 80%, #0a193000);
+    font-size: 1rem;
+  }
+  #panel h1 {
+    font-size: 2.1rem;
+  }
+  #people {
+    inset: 3.8rem 1rem auto auto;
+  }
+  .sign kbd {
+    display: none;
+  }
+}
+#wheel {
+  position: fixed;
+  inset: 0;
+  background: #0a1930b0;
+  touch-action: none;
+}
+.face {
+  --size: min(7.4rem, 24vmin);
+  --far: min(11.4rem, 36vmin);
+  position: absolute;
+  top: calc(var(--top) + var(--y) * var(--far));
+  left: calc(var(--left) + var(--x) * var(--far));
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  border: 4px solid #f3eee2;
+  border-radius: 50%;
+  background: #f3eee2;
+  transition: transform 0.12s;
+}
+.face canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.face span {
+  position: absolute;
+  inset: auto 0 -0.55rem;
+  width: max-content;
+  margin: auto;
+  padding: 0.05rem 0.6rem;
+  border-radius: 6px;
+  background: #0a1930;
+  font-weight: 700;
+}
+.face.chosen,
+.face:focus-visible {
+  border-color: var(--red);
+  transform: scale(1.16);
+}
+.face.chosen span {
+  background: var(--red);
+}
+/* Darker towards the edges, like the cabin itself */
+body.crosswired:not([data-role="blind"])::after {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 52%, #0000 52%, #050d1c94);
+  content: "";
+  pointer-events: none;
+}

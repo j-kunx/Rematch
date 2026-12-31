@@ -1,5 +1,6 @@
 import { bust } from "./character.js";
 import { drawing, icon } from "./drawing.js";
+import { COAL, COAL_LIGHT, RED, RED_DARK, BONE, BONE_DARK, SUN, TONES, dot, pin as pinArt, rays, shape } from "./scene-parts.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
 
@@ -24,7 +25,7 @@ const ICONS = {
   mute: '<path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>',
 };
 for (const id of ["home", "undo", "checkpoint", "larger", "smaller", "stay"]) $(id).append(icon(ICONS[id]));
-$("compass").append(drawing("0 0 40 40", '<path d="M20 3 27 20H13z" fill="#ff7059"/><path d="M20 37 13 20h14z" fill="#f6f6f4"/>'));
+$("compass").append(drawing("0 0 40 40", shape("M20 3V20H13z", RED) + shape("M20 3 27 20H20z", RED_DARK) + shape("M20 37 13 20H20z", BONE) + shape("M20 37V20H27z", BONE_DARK)));
 
 // The strip at the top runs past a full turn on both sides, so that it never shows an end.
 for (let degrees = -90; degrees <= 450; degrees += 15) {
@@ -286,7 +287,7 @@ function renderPins() {
 /** Draws where it was, and a line to every guess. */
 function reveal({ answer }) {
   const at = { lat: answer.lat, lng: answer.lng };
-  const flag = el("div", "pin answer", drawing("0 0 40 52", '<path d="M20 51C9 37 2 29 2 19a18 18 0 0 1 36 0c0 10-7 18-18 32z" fill="#26272b" stroke="#fff" stroke-width="3"/><path d="M15 29V10h13l-4 5 4 5H15" fill="#ffd04d" stroke="#ffd04d" stroke-width="2.500" stroke-linejoin="round"/>'));
+  const flag = el("div", "pin answer", drawing("-38 -99 76 98.8", pinArt(COAL_LIGHT, COAL) + dot(0, -64, 23, SUN) + shape("M-10-79H14L7-70 14-61H-4V-48H-10z", COAL)));
   drawn.push(new HtmlPin(flag, at));
   const bounds = new google.maps.LatLngBounds(at, at);
   for (const { pin, team } of state.players) {
@@ -456,6 +457,24 @@ function renderResult() {
     }, 3000),
   ];
 }
+// --- Backdrops, in the game's own tones ---
+const [, , DEEP] = TONES.geoduel;
+const LIGHTER = "#4d560b"; // Dark enough for white text
+function backdrop(rayed) {
+  const art = drawing("0 0 480 400", shape("M-2000-2000H2480V2400H-2000z", DEEP) + (rayed ? rays(240, 150, 12, "#343b07", 2000) : shape("M-2000-2000H420L60 2400H-2000z", LIGHTER)));
+  art.setAttribute("class", "backdrop");
+  art.setAttribute("preserveAspectRatio", "xMidYMid slice");
+  return art;
+}
+/** The top of the world from the game's picture, with a pin in it. */
+function planet() {
+  const art = drawing("0 0 480 130", dot(240, 1482, 1412, DEEP) + dot(240, 1482, 1400, "#3fa9ea") +
+    shape("M-60 200C-30 128 20 106 86 100S190 104 176 122 130 136 96 150 60 200 40 260zM262 92C330 86 470 104 560 132S600 220 520 200 420 160 350 154 244 116 262 92z", "#6fc94f") +
+    `<g transform="translate(316 112)">${pinArt()}</g>`);
+  art.setAttribute("class", "planet");
+  art.setAttribute("preserveAspectRatio", "xMidYMin meet");
+  return art;
+}
 function versus() {
   // A team is empty after everyone in it left.
   const teams = [state.team, 1 - state.team].filter((team) => state.players.some((player) => player.team === team)).map((team) =>
@@ -472,6 +491,7 @@ function renderOverlay() {
     $("overlay").replaceChildren(el("h1", "", `Round ${round}`), versus(), el("p", "", strongest > 1 ? `Up to ${times(strongest)} damage` : rule));
     if (hasMates()) $("overlay").append(el("p", "", "Double-click the map to ping a spot for your team"));
   }
+  if (phase === "search" || phase === "intro") $("overlay").prepend(backdrop(), ...(state.players.length > 6 ? [] : [planet()]));
   if (phase !== "end") return;
   const table = el("table", "", el("tr", "", ...["Round", "Place", "You", "They", "Damage"].map((text) => el("th", "", text))));
   for (const { round: n, answer, points, damage, winner: won } of rounds) {
@@ -481,6 +501,7 @@ function renderOverlay() {
     ].map((text) => el("td", "", String(text)))));
   }
   $("overlay").replaceChildren(
+    backdrop(winner === team),
     el("h1", "", winner === team ? "Victory" : "Defeat"),
     el("p", "", `${teamName(winner)} wins with ${number(teams[winner].health)} health left`),
     versus(), ...(rounds.length ? [table] : []), el("p", "next", "Back to the lobby in ", el("span")));

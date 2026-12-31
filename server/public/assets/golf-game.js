@@ -1,6 +1,7 @@
 import { bust, skinOf } from "./character.js";
 import { Aim } from "./golf-aim.js";
 import { Course, groundAt } from "./golf-scene.js";
+import { outline, warmUp } from "./golf-surfaces.js";
 import { icon } from "./drawing.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
@@ -43,19 +44,39 @@ const canShoot = () => {
 
 // --- The view ---
 const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true });
-renderer.shadowMap.enabled = true;
-// Keeps strong colours, but bright spots stay soft.
-renderer.toneMapping = THREE.NeutralToneMapping;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1300);
 const course = new Course(scene, renderer);
-new ResizeObserver(() => {
+let sharpness = 2; // Most pixels drawn for each pixel of the page, along one side
+function resize() {
   const { clientWidth: width, clientHeight: height } = document.body;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, sharpness));
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
-}).observe(document.body);
+}
+new ResizeObserver(resize).observe(document.body);
+const pace = { frames: 0, time: 0, before: undefined, done: false };
+/** Slow devices draw fewer pixels, because a smooth picture matters more for aiming. */
+function keepPace(took) {
+  if (pace.done || took > 0.25 || document.hidden) return; // A new hole, or the page was in the background
+  pace.frames += 1;
+  pace.time += took;
+  if (pace.frames < 90) return;
+  const average = pace.time / pace.frames;
+  pace.frames = pace.time = 0;
+  const now = Math.min(devicePixelRatio, sharpness);
+  if (pace.before && average > pace.before.average * 0.9) {
+    // Fewer pixels did not help, so something else sets the pace, such as a browser that saves power.
+    sharpness = pace.before.sharpness;
+    pace.done = true;
+    resize();
+  } else if (average > 1 / 40 && now > 0.75) {
+    pace.before = { average, sharpness };
+    sharpness = Math.max(0.75, now * 0.75);
+    resize();
+  } else pace.before = undefined;
+}
 
 const view = { yaw: -Math.PI / 2, pitch: 0.45, distance: 11, target: new THREE.Vector3(), shown: undefined, far: undefined, since: 0 };
 let overview = false;
@@ -104,7 +125,7 @@ function moveCamera(passed) {
   view.lift = ease(view.lift ?? 0, under === undefined ? 0 : Math.max(0, under + 1.4 - camera.position.y), 8, passed);
   camera.position.y += view.lift;
   camera.lookAt(view.target.x, view.target.y + (far ? 0 : 0.8), view.target.z);
-  course.light(goal, far);
+  course.light(goal, far, view.yaw);
 }
 
 // --- Balls ---
@@ -123,11 +144,42 @@ function picture() {
   return texture;
 }
 
+/** A soft dark spot right below a ball. It shows where on the ground a flying ball is. */
+const contact = (() => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const c = canvas.getContext("2d");
+  const shade = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  shade.addColorStop(0, "#000");
+  shade.addColorStop(0.45, "#000a");
+  shade.addColorStop(1, "#0000");
+  c.fillStyle = shade;
+  c.fillRect(0, 0, 64, 64);
+  return { map: new THREE.CanvasTexture(canvas), shape: new THREE.PlaneGeometry(RADIUS * 3.2, RADIUS * 3.2).rotateX(-Math.PI / 2) };
+})();
+function moveShadows() {
+  for (const { mesh, below } of balls.values()) {
+    const { x, y, z } = mesh.position;
+    const h = hole && groundAt(hole.hole, x, z, y);
+    const open = hole && [[hole.hole.cup, 0.6], ...(hole.hole.tunnels ?? []).map((tunnel) => [tunnel.at, 0.85])].some(([at, r]) => Math.hypot(at[0] - x, at[1] - z) < r);
+    below.visible = mesh.visible && h !== undefined && !open;
+    if (!below.visible) continue;
+    const up = Math.max(0, y - RADIUS - h);
+    below.position.set(x, h + 0.03, z);
+    below.scale.setScalar(1 + Math.min(1.2, up * 0.25));
+    below.material.opacity = (0.75 * mesh.material.opacity) / (1 + up * 0.5);
+  }
+}
+
 function renderBalls() {
   for (const [key, ball] of balls) {
     if (state.balls.some((b) => b.key === key)) continue;
     ball.mesh.removeFromParent();
     ball.mesh.material.dispose();
+    ball.below.removeFromParent();
+    ball.below.material.dispose();
+    ball.line.geometry.dispose();
+    ball.line.material.dispose();
     ball.trail.removeFromParent();
     ball.trail.geometry.dispose();
     ball.trail.material.dispose();
@@ -138,17 +190,21 @@ function renderBalls() {
     const owner = playerOf(owners[0]);
     let ball = balls.get(key);
     if (!ball) {
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(RADIUS, 24, 16), new THREE.MeshStandardMaterial({ map: spot, transparent: true, roughness: 0.25 }));
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(RADIUS, 24, 16), new THREE.MeshPhysicalMaterial({ map: spot, transparent: true, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08 }));
       mesh.castShadow = true;
       mesh.renderOrder = 6; // Above the aim
       mesh.visible = false;
-      scene.add(mesh);
+      const line = outline(mesh, "#5b6472", { transparent: true, wide: 1.3 });
+      line.renderOrder = 5;
+      const below = new THREE.Mesh(contact.shape, new THREE.MeshBasicMaterial({ map: contact.map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+      below.renderOrder = 2;
+      scene.add(mesh, below);
       const trail = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
       trail.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3).setUsage(THREE.DynamicDrawUsage));
       trail.geometry.setIndex(Array.from({ length: TRAIL - 1 }, (_, i) => [0, 1, 2, 2, 1, 3].map((n) => i * 2 + n)).flat());
       trail.frustumCulled = false;
       scene.add(trail);
-      ball = { mesh, trail, path: [], face: el("span"), name: el("div"), still: true, sink: 0 };
+      ball = { mesh, line, below, trail, path: [], face: el("span"), name: el("div"), still: true, sink: 0 };
       ball.tag = el("div", "tag", ball.face, ball.name);
       $("tags").append(ball.tag);
       balls.set(key, ball);
@@ -158,6 +214,7 @@ function renderBalls() {
     ball.mesh.material.color.set(owner.team === null ? skinOf(owner.avatar) : TEAM_COLORS[owner.team]);
     ball.trail.material.color.copy(ball.mesh.material.color);
     ball.mesh.material.opacity = mine || strokes || done ? 1 : 0.35;
+    ball.line.visible = ball.mesh.material.opacity === 1; // It would show through a ball that waits.
     ball.labelled = !mine && !done && strokes > 0;
     setText(ball.name, shared ? `Team ${TEAM_NAMES[owner.team]}` : owner.name);
     if (ball.avatar !== String(owner.avatar)) {
@@ -194,7 +251,7 @@ function moveBalls(t, passed) {
       ball.ahead = new THREE.Vector3(x, y + RADIUS, z);
       ball.sink += passed;
       ball.mesh.position.y -= passed * 3;
-      ball.mesh.visible = ball.sink < 0.2;
+      ball.mesh.visible = ball.sink < 0.16; // Down at the bottom of the hole
       ball.still = false;
       ball.speed = undefined;
       continue;
@@ -209,7 +266,7 @@ function moveBalls(t, passed) {
     ball.mesh.scale.setScalar(1 - ball.pop * 4);
     const gone = hidden && k > 0.5;
     ball.sink = gone ? ball.sink + passed : 0;
-    ball.mesh.visible = ball.sink < 0.2;
+    ball.mesh.visible = ball.sink < 0.16; // Down at the bottom of the hole
     step.set(px, py + RADIUS - ball.sink * 3, pz).sub(ball.mesh.position);
     ball.mesh.position.add(step);
     const way = Math.hypot(step.x, step.z);
@@ -516,6 +573,7 @@ socket.on("hole", (next) => {
   clock = undefined;
   if (again) return;
   course.build(next);
+  warmUp();
   watching = undefined;
   skipped = false;
   setOverview(false);
@@ -575,13 +633,15 @@ renderSound();
 let lastFrame = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now();
+  keepPace((now - lastFrame) / 1000);
   const passed = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   if (!state || !hole) return;
   const t = clock === undefined ? 0 : now / 1000 + clock - DELAY;
   readKeys(passed);
-  course.animate(t, passed);
+  course.animate(t, passed, camera);
   moveBalls(t, passed);
+  moveShadows();
   moveTrails(now / 1000);
   moveCamera(passed);
   showAim();

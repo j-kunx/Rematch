@@ -1,9 +1,15 @@
-/* Stadt Land Fluss. Colours, buttons and notices come from style.css. */
+/* Stadt Land Fluss. Buttons and notices come from style.css. */
 .slf {
-  --teal: #1b7a8c;
-  --teal-dark: #08434f;
-  --rule: #c3cfd0;
-  --pen: #b92c17;
+  /* The tones of the game's picture, see TONES in scene-parts.js, and two steps between ground and deep */
+  --teal: #10768f;
+  --teal-dark: #0a4c5e;
+  --panel: #082f3b;
+  --page: #04232c;
+  --bone: #fff8ec;
+  --bone-dark: #d9cfbe;
+  --sun: #ffd23f;
+  --rule: var(--bone-dark);
+  --pen: #a82813;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
@@ -28,7 +34,7 @@
 }
 .paper {
   border-radius: 9px;
-  background: #f8f3e4;
+  background: var(--bone);
   color: var(--page);
 }
 .small {
@@ -40,9 +46,9 @@
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: var(--teal);
-  box-shadow: 0 4px 0 var(--teal-dark);
-  color: #fff;
+  background: var(--bone);
+  box-shadow: 0 4px 0 var(--bone-dark);
+  color: var(--page);
   font: 2.6rem/1 Bagel, sans-serif;
 }
 .head-of {
@@ -92,10 +98,26 @@
   transform-origin: 0 50%;
 }
 .hurry #clock {
-  color: #ffd04d;
+  color: var(--sun);
 }
 .hurry #time {
-  background: #ffd04d;
+  background: var(--sun);
+}
+
+/* Rays behind the letter and the podium */
+#backdrop {
+  background: var(--teal);
+  color: #0c5f75;
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+}
+#backdrop svg {
+  height: 100%;
+}
+#draw .small,
+#end > .small {
+  color: var(--ink);
 }
 
 /* The letter is drawn */
@@ -121,7 +143,7 @@
   width: clamp(8.5rem, 34vh, 22rem);
   aspect-ratio: 1;
   border-radius: 12px;
-  box-shadow: 0 8px 0 var(--teal-dark);
+  box-shadow: 0 8px 0 var(--bone-dark);
   font-size: clamp(6rem, 25vh, 16rem);
 }
 .names {
@@ -323,7 +345,7 @@
   text-align: center;
 }
 .p20 {
-  background: #ffd04d;
+  background: var(--sun);
 }
 .p10 {
   background: var(--teal);
@@ -333,7 +355,7 @@
   background: #bfdde0;
 }
 .p0 {
-  background: #dcd7c8;
+  background: var(--bone-dark);
 }
 .judge {
   display: flex;
@@ -476,11 +498,13 @@
   height: 11vh;
   min-height: 4.5rem;
   border-radius: 9px 9px 0 0;
-  background: var(--panel);
+  /* A light and a dark side */
+  background: linear-gradient(90deg, var(--bone) 90%, var(--bone-dark) 90%);
+  color: var(--page);
 }
 .place1 .block {
   height: 23vh;
-  background: var(--teal);
+  background: linear-gradient(90deg, var(--sun) 90%, #d99a12 90%);
 }
 .place2 .block {
   height: 17vh;

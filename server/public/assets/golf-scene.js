@@ -1,20 +1,28 @@
 // Turns a hole from the server into things to look at. Heights and shapes follow server/src/golf/physics.ts.
-import { landscape, rounded, turned } from "./golf-scenery.js";
+import { landscape, rounded } from "./golf-scenery.js";
+import { dress, GROUND, made, motes, outline, setAir, shared, skyDome, SPAN, SUN } from "./golf-surfaces.js";
+import { BONE, RED, SUN as GOLD, TONES } from "./scene-parts.js";
 import * as THREE from "./three.module.js";
 
-const GROUND = -0.6;
+/**
+ * The colours of each course. The lawn and the light rails around it stand out, what moves is the strongest colour,
+ * and everything around is calmer. Strong colours are those of the game pictures, see docs/art-direction.md. sky: above and at the horizon, where it is also the colour of the haze.
+ */
 const THEMES = {
   allotment: {
-    sky: ["#3d9be0", "#cfeefb"], lawn: ["#63bd45", "#57b03c"], rough: "#3f8f35", side: ["#b98a62", "#94683f"], rail: "#c98a50", cap: "#fff6e2", block: "#d0815a", kicker: "#f0c27c",
-    machine: "#e8583f", bumper: "#f5913a", sun: "#fff0c8", light: 2.9, fill: 1.1, flag: "#f0442e", shade: "#7d9a5a",
+    sky: [TONES.golf[0], "#d9ead9"], lawn: "#6cc443", slope: "#a3cc3c", rough: "#4c8a33", side: "#bd8c60", rail: "#b67a44", cap: BONE, block: "#c97a50", kicker: "#e6b873",
+    machine: RED, bumper: "#f08a2e", sun: "#ffe2ae", light: 4.3, fill: 0.55, flag: RED, shade: "#7a8a52", moss: "#6f8a2c",
+    air: { color: "#fff0b8", size: 0.07, count: 420, fall: 0.03 },
   },
   dockside: {
-    sky: ["#2f95dc", "#d8f4f6"], lawn: ["#3fbb8f", "#35ad83"], rough: "#268768", side: ["#a87b58", "#855c3e"], rail: "#b97f50", cap: "#fffaf0", block: "#ee6a52", kicker: "#f4e3bd",
-    machine: "#ffb52e", bumper: "#ff6b57", sun: "#fff2d6", light: 2.9, fill: 1.15, flag: "#ff5a45", shade: "#5aa0a8",
+    sky: [TONES.golf[0], "#dcefec"], lawn: "#3fc592", slope: "#6fcf6e", rough: "#22805f", side: "#b88d64", rail: "#a87449", cap: BONE, block: "#e2604a", kicker: "#ead7ae",
+    machine: GOLD, bumper: RED, sun: "#ffe6bc", light: 4.3, fill: 0.6, flag: RED, shade: "#4f8f95", moss: "#4f7a45",
+    air: { color: "#ffffff", size: 0.045, count: 260, fall: 0 },
   },
   summit: {
-    sky: ["#4a7fd4", "#ffdfd6"], lawn: ["#4cb893", "#41aa86"], rough: "#2f8570", side: ["#a79db3", "#857a93"], rail: "#b9803a", cap: "#ffe2a0", block: "#9c8fb0", kicker: "#e8c67e",
-    machine: "#d0702f", bumper: "#e2503f", sun: "#ffe0c0", light: 2.5, fill: 1, flag: "#e2503f", shade: "#8a93c0",
+    sky: [TONES.golf[0], "#f6ddd2"], lawn: "#45b58b", slope: "#74bd63", rough: "#2b7a66", side: "#a8a3ae", rail: "#a86f38", cap: "#ffdc98", block: "#a79fb2", kicker: "#dcb56c",
+    machine: RED, bumper: "#ff9434", sun: "#ffd3a4", light: 3.7, fill: 0.6, flag: RED, shade: "#7f8cc0", moss: "#7c8a5c",
+    air: { color: "#ffffff", size: 0.08, count: 700, fall: 0.9 },
   },
 };
 
@@ -40,148 +48,156 @@ export function groundAt(hole, x, z, y = Infinity) {
 /** Collects triangles that share a material. */
 class Mesher {
   points = [];
+  normals = [];
   uvs = [];
+  ages = []; // How worn, and how much light is kept away
+  /** Corners are [position, normal, uv, age]. They are put in the order that shows their front. */
   triangle(a, b, c) {
-    for (const p of [a, b, c]) {
-      this.points.push(...p);
-      this.uvs.push(p[0] / 4, p[2] / 4);
+    const [u, v] = [b, c].map((p) => p[0].map((n, i) => n - a[0][i]));
+    const front = (u[1] * v[2] - u[2] * v[1]) * a[1][0] + (u[2] * v[0] - u[0] * v[2]) * a[1][1] + (u[0] * v[1] - u[1] * v[0]) * a[1][2];
+    for (const [point, normal, uv, age] of front >= 0 ? [a, b, c] : [a, c, b]) {
+      this.points.push(...point);
+      this.normals.push(...normal);
+      this.uvs.push(...uv);
+      this.ages.push(...age);
     }
   }
   quad(a, b, c, d) {
     this.triangle(a, b, c);
     this.triangle(a, c, d);
   }
-  /** The same, with a picture that runs along the edge from a to b. `from` and `to`: where the picture begins and ends across it. */
-  strip(a, b, c, d, from, to) {
-    this.points.push(...a, ...b, ...c, ...a, ...c, ...d);
-    const along = Math.hypot(b[0] - a[0], b[2] - a[2]) / 4;
-    this.uvs.push(0, from, along, from, along, to, 0, from, along, to, 0, to);
+  /** A flat shape seen from above. `height` gives the height at each point, and `holes` are shapes cut out of it. */
+  top(pts, height, { gx = 0, gz = 0 } = {}, holes = []) {
+    const long = Math.hypot(gx, 1, gz);
+    const normal = [-gx / long, 1 / long, -gz / long];
+    const corner = ([x, z]) => [[x, height(x, z), z], normal, [x / SPAN, z / SPAN], [0, 0]];
+    const flat = (line) => line.map(([x, z]) => new THREE.Vector2(x, z));
+    const all = [pts, ...holes].flat();
+    for (const face of THREE.ShapeUtils.triangulateShape(flat(pts), holes.map(flat))) this.triangle(...face.map((i) => corner(all[i])));
   }
-  /** A flat shape seen from above. `height` gives the height at each point. */
-  top(pts, height) {
-    const faces = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
-    for (const face of faces) {
-      const [a, b, c] = face.map((i) => [pts[i][0], height(...pts[i]), pts[i][1]]);
-      const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0;
-      up ? this.triangle(a, b, c) : this.triangle(a, c, b);
-    }
+  /** The same for a simple shape, with a border that differs in age. wide: how wide the border is. */
+  framed(pts, height, wide, border, floor) {
+    const [x0, z0] = [0, 1].map((i) => pts.reduce((sum, p) => sum + p[i], 0) / pts.length);
+    const inner = pts.map(([x, z]) => {
+      const long = Math.hypot(x - x0, z - z0);
+      const k = 1 - Math.min(wide, long / 3) / long;
+      return [x0 + (x - x0) * k, z0 + (z - z0) * k];
+    });
+    this.top(inner, height, floor);
+    pts.forEach((p, i) => {
+      const n = (i + 1) % pts.length;
+      const corner = ([x, z], age) => [[x, height(x, z), z], [0, 1, 0], [x / SPAN, z / SPAN], age];
+      this.quad(corner(p, border), corner(pts[n], border), corner(inner[n], [0, 0]), corner(inner[i], [0, 0]));
+    });
   }
   mesh(material) {
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(this.points, 3));
-    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(this.uvs, 2));
-    geometry.computeVertexNormals();
+    for (const [name, list, size] of [["position", this.points, 3], ["normal", this.normals, 3], ["uv", this.uvs, 2], ["age", this.ages, 2]]) {
+      geometry.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+    }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.receiveShadow = mesh.castShadow = true;
     return mesh;
   }
 }
 
-function picture(size, draw) {
+/** Arrows on a ribbed rubber belt. One picture covers one unit. */
+const chevrons = () => {
+  const size = 128; // As sharp as all other surfaces
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  draw(canvas.getContext("2d"), size);
+  const c = canvas.getContext("2d");
+  for (let y = 0; y < size; y += 8) {
+    c.fillStyle = y % 16 ? "#2b303c" : "#363c4a";
+    c.fillRect(0, y, size, 8);
+  }
+  c.strokeStyle = "#f2bd3e";
+  c.lineWidth = 18;
+  c.beginPath();
+  c.moveTo(18, 94);
+  c.lineTo(64, 42);
+  c.lineTo(110, 94);
+  c.stroke();
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
-}
-/** Felt with mowing stripes and short fibres. */
-const felt = ([a, b]) => picture(512, (c, s) => {
-  for (let i = 0; i < 4; i++) {
-    c.fillStyle = i % 2 ? b : a;
-    c.fillRect(0, (i * s) / 4, s, s / 4);
-  }
-  for (let i = 0; i < 9000; i++) {
-    c.fillStyle = i % 2 ? "#ffffff12" : "#00200012";
-    c.fillRect(Math.random() * s, Math.random() * s, 1.5, 3 + Math.random() * 4);
-  }
-});
-const grains = (base, light, dark, count) => picture(256, (c, s) => {
-  c.fillStyle = base;
-  c.fillRect(0, 0, s, s);
-  for (let i = 0; i < count; i++) {
-    c.fillStyle = i % 2 ? light : dark;
-    c.fillRect(Math.random() * s, Math.random() * s, 2, 2);
-  }
-});
-/** Boards with grain and gaps, as a grey picture that takes on any colour. */
-const boards = (rows) => picture(256, (c, s) => {
-  for (let i = 0; i < rows; i++) {
-    const [y, h] = [(i * s) / rows, s / rows];
-    c.fillStyle = `hsl(0 0% ${88 + (i % 3) * 5}%)`;
-    c.fillRect(0, y, s, h);
-    for (let n = 0; n < 14; n++) {
-      c.fillStyle = n % 2 ? "#ffffff30" : "#00000014";
-      c.fillRect(Math.random() * s, y + Math.random() * h, 40 + Math.random() * 120, 1.5);
-    }
-    c.fillStyle = "#00000050";
-    if (rows > 1) c.fillRect(0, y, s, 2.5);
-    c.fillRect((i * 97) % s, y, 2.5, h);
-  }
-});
-/** Rows of rounded stones, also in grey. */
-const stones = () => picture(256, (c, s) => {
-  c.fillStyle = "#9a9a9a";
-  c.fillRect(0, 0, s, s);
-  for (let row = 0; row < 4; row++) for (let i = -1; i < 4; i++) {
-    c.fillStyle = `hsl(0 0% ${84 + ((row * 5 + i * 3 + 9) % 4) * 5}%)`;
-    c.beginPath();
-    c.roundRect(i * 64 + (row % 2) * 32 + 3, row * 64 + 3, 58, 58, 12);
-    c.fill();
-  }
-});
-/** The sky: one colour above, another at the horizon. */
-const skyOf = ([high, low]) => {
-  const canvas = document.createElement("canvas");
-  canvas.width = 4;
-  canvas.height = 256;
-  const c = canvas.getContext("2d");
-  const shade = c.createLinearGradient(0, 0, 0, 256);
-  shade.addColorStop(0, high);
-  shade.addColorStop(0.52, low);
-  c.fillStyle = shade;
-  c.fillRect(0, 0, 4, 256);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide, fog: false, depthWrite: false }));
 };
-const chevrons = () => picture(64, (c, s) => {
-  c.fillStyle = "#2f3340";
-  c.fillRect(0, 0, s, s);
-  c.strokeStyle = "#ffd04d";
-  c.lineWidth = 10;
-  c.beginPath();
-  c.moveTo(8, 48);
-  c.lineTo(32, 20);
-  c.lineTo(56, 48);
-  c.stroke();
-});
 
 const BIG = 1.8; // How much larger obstacles and scenery are than drawn
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const tube = (r, h, r2 = r, sides = 20) => new THREE.CylinderGeometry(r2, r, h, sides);
+const tube = (r, h, sides = 20) => new THREE.CylinderGeometry(r, r, h, sides);
+/** Something turned on a lathe, from [radius, height] pairs from bottom to top. It is closed at both ends, and its edges are worn. */
+function lathe(points, sides = 32) {
+  const line = [...points];
+  if (line[0][0]) line.unshift([0, line[0][1]]);
+  if (line.at(-1)[0]) line.push([0, line.at(-1)[1]]);
+  const [profile, worn] = [[], []];
+  line.forEach((here, i) => {
+    const near = [line[i - 1], line[i + 1]].map((other) => {
+      if (!other) return;
+      const long = Math.hypot(other[0] - here[0], other[1] - here[1]);
+      const k = Math.min(0.03, long / 3) / long;
+      return { at: here.map((n, axis) => n + (other[axis] - n) * k), way: here.map((n, axis) => (other[axis] - n) / long) };
+    });
+    // Points close to a sharp edge keep the sides next to it smooth.
+    const sharp = near[0] && near[1] && here[0] > 0 && near[0].way[0] * near[1].way[0] + near[0].way[1] * near[1].way[1] > -0.85;
+    for (const [point, age] of sharp ? [[near[0].at, 0], [here, 0.8], [near[1].at, 0]] : [[here, 0]]) {
+      profile.push(new THREE.Vector2(...point));
+      worn.push(age);
+    }
+  });
+  const geometry = new THREE.LatheGeometry(profile, sides);
+  geometry.setAttribute("age", new THREE.Float32BufferAttribute(Array.from({ length: (sides + 1) * worn.length }, (_, i) => [worn[i % worn.length], 0]).flat(), 2));
+  return geometry;
+}
+/** Shapes that look the same on every hole are only made once. */
+const known = new Map();
+function always(name, make, scale) {
+  if (!known.has(name)) {
+    const geometry = dress(make(), { scale });
+    geometry.userData.kept = true;
+    known.set(name, geometry);
+  }
+  return known.get(name);
+}
+/** A mesh with a picture that fits, shadows and a dark outline. */
+function solid(geometry, material, scale = 1) {
+  const mesh = new THREE.Mesh(geometry.userData.kept ? geometry : dress(geometry, { scale }), material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  outline(mesh);
+  return mesh;
+}
 
 export class Course {
   constructor(scene, renderer) {
     this.scene = scene;
+    this.renderer = renderer;
+    setAir();
+    renderer.shadowMap.enabled = true;
+    // Bright spots roll off softly, while colours stay strong.
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1;
     this.light3d = new THREE.PMREMGenerator(renderer);
     this.sun = new THREE.DirectionalLight();
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    const sharp = matchMedia("(pointer: coarse)").matches ? 2048 : 3072;
+    this.sun.shadow.mapSize.set(sharp, sharp);
     this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 0.03;
-    this.sun.shadow.radius = 3;
+    this.sun.shadow.normalBias = 0.07;
+    shared.sway.value = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
     this.fill = new THREE.HemisphereLight();
     scene.add(this.sun, this.sun.target, this.fill);
   }
 
+  /** Materials are not disposed of on purpose: their shaders would go with them, and every hole would have to compile them again. */
   clear() {
     this.group?.traverse((object) => {
-      object.geometry?.dispose();
-      object.material?.map?.dispose();
-      object.material?.dispose();
+      if (!object.geometry?.userData.kept) object.geometry?.dispose();
+      if (object.isInstancedMesh) object.dispose();
+      const { map, userData } = object.material ?? {};
+      if (map && !map.userData.kept) map.dispose();
+      userData?.uniforms?.mask?.value.dispose();
     });
     this.group?.removeFromParent();
   }
@@ -190,7 +206,7 @@ export class Course {
     this.clear();
     const theme = THEMES[course];
     const group = (this.group = new THREE.Group());
-    const paint = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.68, ...more });
+    const paint = (color, more) => made("paint", { color, roughness: 0.62, ...more });
     this.hole = hole;
     this.movers = [];
     this.belts = [];
@@ -199,72 +215,176 @@ export class Course {
 
     // --- Ground ---
     const parts = { lawn: new Mesher(), slope: new Mesher(), side: new Mesher(), rail: new Mesher(), cap: new Mesher(), rough: new Mesher(), block: new Mesher(), kicker: new Mesher() };
+    const partOf = (floor) => {
+      if (floor.block) return "block";
+      if (floor.open?.length === 4 || (floor.open?.length === 1 && (floor.gx || floor.gz))) return "kicker";
+      return floor.gx || floor.gz ? "slope" : "lawn";
+    };
+    // Real holes, cut out of the ground. The cut is hidden below the rim.
+    const pits = [{ at: hole.cup, r: 0.55 }, ...(hole.tunnels ?? []).map(({ at }) => ({ at, r: 0.84 }))];
+    for (const pit of pits) pit.line = Array.from({ length: 40 }, (_, i) => [pit.at[0] + Math.cos((i / 20) * Math.PI) * (pit.r + 0.05), pit.at[1] + Math.sin((i / 20) * Math.PI) * (pit.r + 0.05)]);
     for (const floor of hole.floors) {
       const height = (x, z) => heightAt(floor, x, z);
       // A jump stands on other ground, so its edge would flicker without a little distance.
       const loose = floor.open?.length === 4;
-      const top = floor.block ? parts.block : loose || (floor.open?.length === 1 && (floor.gx || floor.gz)) ? parts.kicker : floor.gx || floor.gz ? parts.slope : parts.lawn;
+      const top = parts[partOf(floor)];
       const side = floor.block ? parts.block : loose ? parts.kicker : parts.side;
-      top.top(floor.pts, (x, z) => height(x, z) + (loose ? 0.01 : 0));
+      const above = (x, z) => height(x, z) + (loose ? 0.01 : 0);
+      if (top === parts.block || top === parts.kicker) top.framed(floor.pts, above, 0.1, [0.9, 0], floor);
+      else top.top(floor.pts, above, floor, pits.filter(({ line }) => line.every((p) => inside(floor.pts, ...p))).map(({ line }) => line));
       floor.pts.forEach(([ax, az], i) => {
         const [bx, bz] = floor.pts[(i + 1) % floor.pts.length];
-        const tall = (height(ax, az) - GROUND) / 4;
-        side.strip([ax, height(ax, az), az], [bx, height(bx, bz), bz], [bx, GROUND, bz], [ax, GROUND, az], tall, 0);
+        const long = Math.hypot(bx - ax, bz - az);
+        // Away from the middle of the floor
+        const middle = [0, 1].map((n) => floor.pts.reduce((sum, p) => sum + p[n], 0) / floor.pts.length);
+        const turn = (ax - middle[0]) * (bz - az) - (az - middle[1]) * (bx - ax) > 0 ? 1 : -1;
+        const normal = [((bz - az) / long) * turn, 0, ((ax - bx) / long) * turn];
+        const corner = (x, z, along, y) => [[x, y, z], normal, [along / SPAN, y / SPAN], [0, 0]];
+        const [ya, yb] = [height(ax, az), height(bx, bz)];
+        // The upper edge is worn.
+        const lip = side === parts.side ? 0 : 0.07;
+        const used = (point) => [...point.slice(0, 3), [lip ? 0.9 : 0, 0]];
+        if (lip) side.quad(used(corner(ax, az, 0, ya)), used(corner(bx, bz, long, yb)), corner(bx, bz, long, yb - lip), corner(ax, az, 0, ya - lip));
+        side.quad(corner(ax, az, 0, ya - lip), corner(bx, bz, long, yb - lip), corner(bx, bz, long, GROUND), corner(ax, az, 0, GROUND));
       });
     }
     const W = 0.36;
-    // From the inside over a rounded top to the outside: how far out, and how far below the top
-    const arch = Array.from({ length: 9 }, (_, i) => [W / 2 - (Math.cos((i / 8) * Math.PI) * (W + 0.06)) / 2, 0.13 - Math.sin((i / 8) * Math.PI) * 0.15]);
-    const shape = [[0, 0.62], [0, 0.13], ...arch, [W, 0.13], [W, 0.75]];
-    for (const { a, b, top, out, rail } of walls) {
+    // The outline of a rail from the inside over a rounded top to the outside: how far out, how far below the top, how worn, how shaded
+    const arch = Array.from({ length: 9 }, (_, i) => [W / 2 - (Math.cos((i / 8) * Math.PI) * (W + 0.06)) / 2, 0.13 - Math.sin((i / 8) * Math.PI) * 0.15, i % 8 ? 0 : 0.9, 0]);
+    const wood = [[0, 0.62, 0, 1], [0, 0.45, 0, 0.8], [0, 0.32, 0, 0.15], [0, 0.2, 0, 0.1], [0, 0.13, 0.2, 0.9]];
+    const shell = [[W, 0.13, 0.2, 0.9], [W, 0.2, 0, 0.1], [W, 0.68, 0, 0], [W, 0.75, 1, 0.2], [0, 0.75, 0, 1]];
+    const joints = new Map();
+    const spotOf = (p, h) => [...p, h].map((n) => n.toFixed(2)).join();
+    for (const wall of walls) if (wall.rail) for (const [p, h] of [[wall.a, wall.top[0]], [wall.b, wall.top[1]]]) joints.set(spotOf(p, h), [...(joints.get(spotOf(p, h)) ?? []), wall]);
+    /** Two rails that meet are cut at the same slant, so that they close around the corner. Returns nothing where a rail just ends. */
+    const slant = (wall, p, h) => {
+      const others = joints.get(spotOf(p, h)).filter((other) => other !== wall);
+      if (others.length !== 1) return;
+      const share = 1 + wall.out[0] * others[0].out[0] + wall.out[1] * others[0].out[1];
+      return share > 0.25 ? [0, 1].map((i) => (wall.out[i] + others[0].out[i]) / share) : undefined;
+    };
+    // Grass grows along a rail only where the ground beside it is grass.
+    const grassy = (x, z) => {
+      const floor = hole.floors.filter((f) => inside(f.pts, x, z)).sort((a, b) => heightAt(b, x, z) - heightAt(a, x, z))[0];
+      return floor && ["lawn", "slope"].includes(partOf(floor)) && !hole.zones?.some((zone) => inside(zone.pts, x, z));
+    };
+    const lines = [[parts.rail, wood], [parts.cap, [[0, 0.13, 0, 0.6], ...arch, [W, 0.13, 0, 0.6]]], [parts.rail, shell]].map(([mesher, line]) => {
+      const flats = line.slice(1).map(([away, down], i) => {
+        const [x, y] = [away - line[i][0], down - line[i][1]];
+        const long = Math.hypot(x, y);
+        return { long, normal: [y / long, -x / long] };
+      });
+      let across = 0;
+      return { mesher, rows: line.map((point, i) => {
+        across += flats[i - 1]?.long ?? 0;
+        // Rounded where two parts meet at a wide angle
+        const share = (one, other) => (other && one.normal[0] * other.normal[0] + one.normal[1] * other.normal[1] > 0.6 ? [0, 1].map((n) => one.normal[n] + other.normal[n]) : one.normal);
+        return { point, across, before: flats[i - 1] && share(flats[i - 1], flats[i]), after: flats[i] && share(flats[i], flats[i - 1]) };
+      }) };
+    });
+    for (const wall of walls) {
+      const { a, b, top, out, rail } = wall;
       if (!rail) continue;
-      const spot = (p, h, [away, down]) => [p[0] + out[0] * away, h - down, p[1] + out[1] * away];
-      for (let i = 1; i < shape.length; i++) {
-        // The rounded top is painted.
-        const wood = i === 1 || i === shape.length - 1;
-        (wood ? parts.rail : parts.cap).strip(spot(a, top[0], shape[i - 1]), spot(b, top[1], shape[i - 1]), spot(b, top[1], shape[i]), spot(a, top[0], shape[i]), 0, wood ? 1 : 0.05);
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const slants = [slant(wall, a, top[0]), slant(wall, b, top[1])];
+      const corner = (p, h, along, { point: [away, down, worn, shade], across }, [nx, ny]) => {
+        const size = Math.hypot(nx, ny);
+        const side = slants[p === a ? 0 : 1] ?? out;
+        return [[p[0] + side[0] * away, h - down, p[1] + side[1] * away], [(out[0] * nx) / size, ny / size, (out[1] * nx) / size], [along / SPAN, across / SPAN + 0.0625], [worn, shade]];
+      };
+      for (const { mesher, rows } of lines) for (let i = 1; i < rows.length; i++) {
+        const [from, to] = [rows[i - 1], rows[i]];
+        const [n, m] = [from.after, to.before].map(([x, y]) => [x, -y]);
+        mesher.quad(corner(a, top[0], 0, from, n), corner(b, top[1], long, from, n), corner(b, top[1], long, to, m), corner(a, top[0], 0, to, m));
       }
-      // Longer grass along the rail
-      const edge = (p, h, away) => [p[0] - out[0] * away, h - 0.45 + 0.012, p[1] - out[1] * away];
-      parts.rough.quad(edge(a, top[0], 0), edge(b, top[1], 0), edge(b, top[1], 0.55), edge(a, top[0], 0.55));
+      // Longer grass along the rail, which also grounds it
+      const slope = (top[1] - top[0]) / long;
+      const lift = Math.hypot(1, slope);
+      const up = [(-slope * (b[0] - a[0])) / long / lift, 1 / lift, (-slope * (b[1] - a[1])) / long / lift];
+      const steps = Math.ceil(long / 0.3);
+      const edge = (k, away) => {
+        const [x, z] = [0, 1].map((i) => a[i] + (b[i] - a[i]) * k - out[i] * away);
+        return [[x, top[0] + (top[1] - top[0]) * k - 0.45 + 0.012, z], up, [x / SPAN, z / SPAN], [0, away ? 0 : 1]];
+      };
+      for (let i = 0, from; i <= steps; i++) {
+        const middle = [0, 1].map((n) => a[n] + ((b[n] - a[n]) * (i + 0.5)) / steps - out[n] * 0.35);
+        const grass = i < steps && grassy(...middle);
+        if (grass) from ??= i;
+        else if (from !== undefined) {
+          const [k, n] = [from / steps, i / steps];
+          parts.rough.quad(edge(k, 0), edge(n, 0), edge(n, 0.75), edge(k, 0.75));
+          from = undefined;
+        }
+      }
+      // A rail that just ends is closed there.
+      [[a, top[0], -1], [b, top[1], 1]].forEach(([p, h, way], end) => {
+        if (slants[end]) return;
+        const normal = [((b[0] - a[0]) / long) * way, 0, ((b[1] - a[1]) / long) * way];
+        const at = ([away, down]) => [[p[0] + out[0] * away, h - down, p[1] + out[1] * away], normal, [away / SPAN, down / SPAN + 0.0625], [0, 0.3]];
+        const dome = [[-0.03, 0.13], ...arch, [W + 0.03, 0.13]];
+        for (let i = 1; i < dome.length; i++) parts.cap.triangle(at([W / 2, 0.13]), at(dome[i - 1]), at(dome[i]));
+        parts.rail.quad(at([0, 0.13]), at([W, 0.13]), at([W, 0.75]), at([0, 0.75]));
+      });
     }
+    const masonry = course === "summit" ? "stones" : "planks";
+    const footing = { is: course === "dockside" ? ["GROUNDED", "TIDE", "MOSS"] : ["GROUNDED", "MOSS"], moss: theme.moss };
     for (const [name, mesher] of Object.entries(parts)) {
       if (!mesher.points.length) continue;
-      const looks = {
-        lawn: () => ({ map: felt(theme.lawn), roughness: 0.95 }),
+      const look = {
+        lawn: () => made("turf", { is: ["STRIPES"], color: theme.lawn }),
         // Slopes are lighter, so that they stand out from above.
-        slope: () => ({ map: felt(theme.lawn), roughness: 0.95, color: "#fff6c9" }),
-        rough: () => ({ color: theme.rough, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }),
-        side: () => ({ map: course === "summit" ? stones() : boards(4), color: theme.side[0], roughness: 0.9 }),
-        rail: () => ({ map: boards(1), color: theme.rail, roughness: 0.7 }),
-        cap: () => ({ color: theme.cap, roughness: 0.45 }),
-        block: () => ({ map: course === "summit" ? stones() : boards(3), color: theme.block, roughness: 0.75 }),
-        kicker: () => ({ map: boards(3), color: theme.kicker, roughness: 0.7 }),
-      };
-      group.add(mesher.mesh(new THREE.MeshStandardMaterial({ ...looks[name](), side: THREE.DoubleSide })));
+        slope: () => made("turf", { is: ["STRIPES"], color: theme.slope }),
+        rough: () => made("meadow", { is: ["FRINGE"], color: theme.rough, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+        side: () => made(masonry, { ...footing, color: theme.side }),
+        rail: () => made("planks", { color: theme.rail, roughness: 0.9 }),
+        cap: () => paint(theme.cap, { roughness: 0.55 }),
+        block: () => made(masonry, { color: theme.block, roughness: 0.9 }),
+        kicker: () => made("planks", { color: theme.kicker, roughness: 0.9 }),
+      }[name]();
+      look.side = THREE.DoubleSide;
+      const mesh = mesher.mesh(look);
+      if (name === "rough") mesh.castShadow = false;
+      group.add(mesh);
     }
-    // Round posts close the gaps between rails.
+    // Round posts stand where rails meet or end. They reach down to the ground.
     const ends = new Map();
-    for (const { a, b, top, out, rail } of walls) {
-      if (rail) for (const [p, h] of [[a, top[0]], [b, top[1]]]) ends.set(p.map((n) => n.toFixed(2)).join(), [p[0] + out[0] * 0.16, h, p[1] + out[1] * 0.16]);
+    for (const wall of walls) {
+      if (wall.rail) for (const [p, h] of [[wall.a, wall.top[0]], [wall.b, wall.top[1]]]) {
+        const side = slant(wall, p, h) ?? wall.out;
+        const old = ends.get(spotOf(p, h).split(",").slice(0, 2).join());
+        if (!old || old[1] < h) ends.set(spotOf(p, h).split(",").slice(0, 2).join(), [p[0] + side[0] * 0.2, h, p[1] + side[1] * 0.2]);
+      }
     }
-    const posts = new THREE.InstancedMesh(turned([[0.27, -0.45], [0.27, 0.36], [0.33, 0.4], [0.31, 0.5], [0.18, 0.6], [0, 0.63]], 18), paint(theme.cap, { roughness: 0.45 }), ends.size);
-    [...ends.values()].forEach(([x, h, z], i) => posts.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, h - 0.29, z)));
-    posts.castShadow = posts.receiveShadow = true;
-    group.add(posts);
+    const stands = new Map();
+    for (const [x, h, z] of ends.values()) stands.set(h.toFixed(2), [...(stands.get(h.toFixed(2)) ?? []), new THREE.Matrix4().makeTranslation(x, h - 0.29, z)]);
+    const postLook = paint(theme.cap, { roughness: 0.55 });
+    for (const [h, places] of stands) {
+      const shape = always(`post ${h}`, () => lathe([[0.27, GROUND + 0.29 - h - 0.1], [0.27, 0.36], [0.33, 0.4], [0.31, 0.5], [0.18, 0.6], [0, 0.63]], 20));
+      const posts = new THREE.InstancedMesh(shape, postLook, places.length);
+      places.forEach((place, i) => posts.setMatrixAt(i, place));
+      posts.castShadow = posts.receiveShadow = true;
+      group.add(posts);
+    }
 
     // --- Special ground ---
     for (const zone of hole.zones ?? []) {
       const middle = [0, 1].map((i) => zone.pts.reduce((sum, p) => sum + p[i], 0) / zone.pts.length);
       const h = groundAt(hole, ...middle) ?? 0;
+      // It lies on the ground, also on a slope.
+      const under = hole.floors.find((f) => inside(f.pts, ...middle) && heightAt(f, ...middle) === h);
+      const { gx = 0, gz = 0 } = under ?? {};
       const flat = new Mesher();
-      flat.top(zone.pts, () => h + (zone.type === "spring" ? 0.025 : 0.015));
-      const looks = {
-        sand: { map: grains("#ecd28f", "#fff0bd", "#c9a662", 5000), roughness: 1 }, ice: { color: "#cdeeff", transparent: true, opacity: 0.82, roughness: 0.08 },
-        water: { map: grains("#3b9bd8", "#8fd4f5", "#3188c4", 260), roughness: 0.2, transparent: true, opacity: 0.78 },
-        belt: { map: chevrons() }, spring: { color: "#ff4fa0" },
-      };
-      const mesh = flat.mesh(new THREE.MeshStandardMaterial({ roughness: 0.6, ...looks[zone.type], polygonOffset: true, polygonOffsetFactor: -2 }));
+      const up = (zone.type === "spring" ? 0.025 : 0.015);
+      // Darker along the edge, as if set into the lawn
+      flat.framed(zone.pts, (x, z) => h + up + gx * (x - middle[0]) + gz * (z - middle[1]), 0.4, [0, 1], under);
+      const more = { polygonOffset: true, polygonOffsetFactor: -2 };
+      const mesh = flat.mesh({
+        sand: () => made("sand", { color: "#efd08a", ...more }),
+        ice: () => made("ice", { color: "#8fd2f6", transparent: true, opacity: 0.84, ...more }),
+        water: () => made("water", { is: ["WATER"], color: "#2585bd", roughness: 0.16, transparent: true, opacity: 0.88, ...more }),
+        belt: () => new THREE.MeshStandardMaterial({ map: chevrons(), roughness: 0.7, ...more }),
+        spring: () => paint("#e63f8c", more),
+      }[zone.type]());
       mesh.castShadow = false;
       group.add(mesh);
       if (zone.type === "belt") {
@@ -275,11 +395,11 @@ export class Course {
         for (let i = 0; i < uv.count; i++) uv.setXY(i, -at.getX(i) * dz + at.getZ(i) * dx, at.getX(i) * dx + at.getZ(i) * dz);
         this.belts.push({ map: mesh.material.map, speed: zone.force / 6 });
       }
-      if (zone.type === "water") this.belts.push({ map: mesh.material.map, speed: 0.08 });
       if (zone.type === "spring") {
         for (const [r, color] of [[0.44, "#fff6df"], [0.28, "#ff4fa0"]]) {
-          const ring = new THREE.Mesh(tube(r * BIG, 0.02 + (0.5 - r) * 0.1), paint(color));
+          const ring = solid(tube(r * BIG, 0.08 + (0.5 - r) * 0.3, 40), paint(color));
           ring.position.set(middle[0], h + 0.04, middle[1]);
+          ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-gx, 1, -gz).normalize());
           group.add(ring);
           this.springs.push({ mesh: ring, at: middle, y: ring.position.y, kick: 0 });
         }
@@ -287,20 +407,39 @@ export class Course {
     }
 
     // --- Tee and cup ---
-    const disc = (r, color, [x, z], up) => {
-      const mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, polygonOffset: true, polygonOffsetFactor: -3 }));
+    const disc = (geometry, material, [x, z], up) => {
+      const mesh = new THREE.Mesh(geometry.rotateX(-Math.PI / 2), Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -3 }));
       mesh.position.set(x, (groundAt(hole, x, z) ?? 0) + up, z);
+      mesh.receiveShadow = true;
       group.add(mesh);
       return mesh;
     };
-    disc(0.5, { dockside: "#2b5f59", summit: "#2f7f6c" }[course] ?? "#4d9238", hole.tee, 0.012);
-    disc(0.65, "#ffffff", hole.cup, 0.014);
-    disc(0.55, "#111214", hole.cup, 0.02);
+    /** The inside of a hole in the ground: a wall that gets darker further down, a bottom, and a raised rim. */
+    const pit = (r, [x, z], deep, color, end, rim) => {
+      const shades = (geometry) => {
+        const at = geometry.attributes.position;
+        const colors = Array.from({ length: at.count }, (_, i) => Array(3).fill(end + (1 - end) * Math.max(0, 1 + at.getY(i) / deep) ** 1.6));
+        geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors.flat(), 3));
+        return geometry;
+      };
+      const look = paint(color, { vertexColors: true, side: THREE.DoubleSide });
+      const wall = new THREE.Mesh(shades(new THREE.CylinderGeometry(r, r, deep, 40, 5, true).translate(0, -deep / 2, 0)), look);
+      const bottom = new THREE.Mesh(shades(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2).translate(0, -deep, 0)), look);
+      const all = new THREE.Group();
+      all.add(wall, bottom, rim);
+      for (const mesh of all.children) mesh.receiveShadow = true;
+      all.position.set(x, groundAt(hole, x, z) ?? 0, z);
+      group.add(all);
+    };
+    disc(new THREE.CircleGeometry(0.5, 40), made("turf", { color: theme.rough }), hole.tee, 0.012);
+    disc(new THREE.RingGeometry(0.5, 0.56, 40), paint(theme.cap), hole.tee, 0.013);
+    const cupRim = new THREE.Mesh(always("cup rim", () => new THREE.TorusGeometry(0.6, 0.06, 10, 48).rotateX(Math.PI / 2).scale(1, 0.45, 1)), paint("#ffffff"));
+    cupRim.position.y = 0.012;
+    pit(0.55, hole.cup, 0.5, "#f3efe2", 0.1, cupRim);
     const cupY = groundAt(hole, ...hole.cup) ?? 0;
-    const pole = new THREE.Mesh(tube(0.05, 4), paint("#f6f6f4"));
-    pole.position.set(hole.cup[0], cupY + 2, hole.cup[1]);
-    pole.castShadow = true;
-    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.05, 8, 1).translate(0.85, 0, 0), paint(theme.flag, { side: THREE.DoubleSide }));
+    const pole = solid(always("pole", () => tube(0.05, 4.5)), paint("#f6f6f4")); // From the bottom of the cup
+    pole.position.set(hole.cup[0], cupY + 1.75, hole.cup[1]);
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.05, 8, 1).translate(0.85, 0, 0), paint(theme.flag, { side: THREE.DoubleSide, roughness: 1 }));
     cloth.position.set(hole.cup[0], cupY + 3.45, hole.cup[1]);
     cloth.castShadow = true;
     this.flag = cloth;
@@ -310,11 +449,10 @@ export class Course {
     for (const [x, z] of hole.bumpers ?? []) {
       const h = groundAt(hole, x, z) ?? 0;
       const bumper = new THREE.Group();
-      const body = new THREE.Mesh(turned([[0.56, 0], [0.56, 0.12], [0.42, 0.2], [0.42, 0.42], [0.54, 0.48], [0.52, 0.62], [0.36, 0.76], [0, 0.82]], 32), paint(theme.bumper, { roughness: 0.4 }));
-      const cap = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.075, 10, 32).rotateX(Math.PI / 2), paint(theme.cap, { roughness: 0.45 }));
+      const body = solid(always("bumper", () => lathe([[0.56, 0], [0.56, 0.12], [0.42, 0.2], [0.42, 0.42], [0.54, 0.48], [0.52, 0.62], [0.36, 0.76], [0, 0.82]]), BIG), paint(theme.bumper, { roughness: 0.45 }));
+      const cap = solid(always("bumper band", () => new THREE.TorusGeometry(0.49, 0.075, 12, 40).rotateX(Math.PI / 2), BIG), paint(theme.cap, { roughness: 0.55 }));
       cap.position.y = 0.31;
       bumper.add(body, cap);
-      bumper.traverse((o) => (o.castShadow = true));
       bumper.position.set(x, h, z);
       bumper.scale.setScalar(BIG);
       group.add(bumper);
@@ -323,19 +461,18 @@ export class Course {
     for (const m of hole.movers ?? []) {
       const thing = new THREE.Group();
       const add = (geometry, color, x, y, z) => {
-        const mesh = new THREE.Mesh(geometry, paint(color));
+        const mesh = solid(geometry, paint(color));
         mesh.position.set(x, y, z);
-        mesh.castShadow = mesh.receiveShadow = true;
         thing.add(mesh);
         return mesh;
       };
       if (m.type === "spinner") {
-        add(turned([[0.85, 0], [0.8, 0.25], [0.55, 0.35], [0.5, 1.5], [0.68, 1.6], [0.6, 1.85], [0.3, 2.1], [0, 2.15]], 28), theme.cap, 0, 0, 0);
+        add(always("hub", () => lathe([[0.85, 0], [0.8, 0.25], [0.55, 0.35], [0.5, 1.5], [0.68, 1.6], [0.6, 1.85], [0.3, 2.1], [0, 2.15]])), theme.cap, 0, 0, 0);
         for (let i = 0; i < m.arms; i++) {
           const angle = (i * 2 * Math.PI) / m.arms;
           add(rounded(m.length, 0.62, 0.58, 0.14), theme.machine, (Math.cos(angle) * m.length) / 2, 0.45, (Math.sin(angle) * m.length) / 2).rotation.y = -angle;
           for (const k of [0.45, 0.72]) add(rounded(m.length * 0.1, 0.66, 0.62, 0.1), theme.cap, Math.cos(angle) * m.length * k, 0.45, Math.sin(angle) * m.length * k).rotation.y = -angle;
-          add(new THREE.SphereGeometry(0.4, 18, 12), theme.cap, Math.cos(angle) * m.length, 0.45, Math.sin(angle) * m.length);
+          add(always("knob", () => new THREE.SphereGeometry(0.4, 18, 12)), theme.cap, Math.cos(angle) * m.length, 0.45, Math.sin(angle) * m.length);
         }
         thing.position.set(m.at[0], m.y, m.at[1]);
       } else if (m.type === "slider") {
@@ -356,21 +493,20 @@ export class Course {
     const pairs = ["#8a5cd6", "#e8833a", "#2fa39a"];
     (hole.tunnels ?? []).forEach((tunnel, i) => {
       const color = pairs[i % 3];
-      const y = groundAt(hole, ...tunnel.at) ?? 0;
-      disc(0.84, "#111214", tunnel.at, 0.02);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.1, 10, 40).rotateX(Math.PI / 2).scale(1, 0.5, 1), paint(color, { roughness: 0.4 }));
-      rim.position.set(tunnel.at[0], y + 0.02, tunnel.at[1]);
-      // A pipe that lies on the ground, with a thick lip and a dark inside
+      const rim = solid(always("tunnel rim", () => new THREE.TorusGeometry(0.92, 0.1, 12, 48).rotateX(Math.PI / 2).scale(1, 0.5, 1)), paint(color, { roughness: 0.45 }));
+      rim.position.y = 0.045;
+      pit(0.84, tunnel.at, 0.55, color, 0.01, rim);
+      // A pipe that rests on a block, just above the grass, with a thick lip and a dark inside. All of it is one closed shape.
       const pipe = new THREE.Group();
-      const part = (geometry, look) => pipe.add(new THREE.Mesh(geometry, look));
-      part(new THREE.CylinderGeometry(0.72, 0.72, 1.3, 32).rotateX(Math.PI / 2), paint(color, { roughness: 0.4 }));
-      part(new THREE.TorusGeometry(0.66, 0.14, 12, 36).translate(0, 0, 0.65), paint(theme.cap, { roughness: 0.45 }));
-      part(new THREE.CircleGeometry(0.62, 32).translate(0, 0, 0.67), new THREE.MeshBasicMaterial({ color: "#111214" }));
-      part(new THREE.SphereGeometry(0.72, 28, 12, 0, Math.PI).rotateY(Math.PI).scale(1, 1, 0.45).translate(0, 0, -0.65), paint(color, { roughness: 0.4 }));
-      pipe.traverse((o) => (o.castShadow = o.receiveShadow = true));
-      pipe.position.set(tunnel.out[0] - tunnel.dir[0] * 0.95, tunnel.y + 0.6, tunnel.out[1] - tunnel.dir[1] * 0.95);
+      pipe.add(
+        solid(always("pipe", () => lathe([[0, -0.98], [0.3, -0.94], [0.55, -0.82], [0.72, -0.62], [0.72, 0.5], [0.8, 0.54], [0.82, 0.7], [0.76, 0.8], [0.62, 0.8], [0.6, 0.66], [0, 0.66]], 36).rotateX(Math.PI / 2)), paint(color, { roughness: 0.45 })),
+        new THREE.Mesh(new THREE.CircleGeometry(0.61, 36).translate(0, 0, 0.67), new THREE.MeshBasicMaterial({ color: "#0b0c10" })));
+      const block = solid(always("pipe block", () => rounded(1.15, 0.42, 0.85, 0.06)), made("planks", { color: theme.rail }));
+      block.position.set(0, -0.64, -0.12);
+      pipe.add(block);
+      pipe.position.set(tunnel.out[0] - tunnel.dir[0] * 0.95, tunnel.y + 0.85, tunnel.out[1] - tunnel.dir[1] * 0.95);
       pipe.rotation.y = Math.atan2(tunnel.dir[0], tunnel.dir[1]);
-      group.add(rim, pipe);
+      group.add(pipe);
     });
 
     // --- Around the hole ---
@@ -379,29 +515,6 @@ export class Course {
     const [z0, z1] = [Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[1]))];
     this.center = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
     this.size = Math.max(x1 - x0, z1 - z0);
-    if (course === "dockside") {
-      const map = picture(256, (c, s) => {
-        c.fillStyle = "#35b3c9";
-        c.fillRect(0, 0, s, s);
-        c.lineCap = "round";
-        for (let i = 0; i < 34; i++) {
-          const [x, y] = [Math.random() * s, Math.random() * s];
-          c.strokeStyle = i % 3 ? "#5fd0dc90" : "#d6f8f6a0";
-          c.lineWidth = 2 + Math.random() * 2;
-          for (const dx of [-s, 0, s]) for (const dy of [-s, 0, s]) {
-            c.beginPath();
-            c.arc(x + dx, y + dy, 9 + (i % 5) * 3, 0.3, 2.1);
-            c.stroke();
-          }
-        }
-      });
-      map.repeat.set(110, 110);
-      const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), paint("#ffffff", { map, roughness: 0.22, transparent: true, opacity: 0.92 }));
-      sea.position.set(this.center.x, GROUND, this.center.z);
-      sea.receiveShadow = true;
-      group.add(sea);
-      this.belts.push({ map, speed: 0.05 });
-    }
 
     let seed = index * 97 + ({ dockside: 5000, summit: 900 }[course] ?? 13);
     const random = () => {
@@ -418,45 +531,68 @@ export class Course {
       }
       return least;
     };
-    group.add(landscape({ course, bounds: [x0, z0, x1, z1], ground: GROUND, far, random }));
+    const land = landscape({ course, bounds: [x0, z0, x1, z1], ground: GROUND, far, random });
+    group.add(land);
+    if (course === "dockside") {
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2),
+        made("water", { is: ["WATER", "FOAM"], uniforms: land.userData.spots, color: "#1f93b0", roughness: 0.2, transparent: true, opacity: 0.94 }));
+      sea.position.set(this.center.x, GROUND, this.center.z);
+      sea.receiveShadow = true;
+      group.add(sea);
+    }
 
     // --- Light ---
-    const sky = skyOf(theme.sky);
-    sky.position.copy(this.center);
-    group.add(sky);
-    this.scene.fog = new THREE.Fog(theme.sky[1], 90 + this.size * 1.2, 330 + this.size * 2.4);
+    const sky = skyDome(theme.sky);
+    this.sky = sky;
+    group.add(sky, motes(theme.air));
+    this.scene.fog = new THREE.Fog(theme.sky[1], 30 + this.size * 0.5, 230 + this.size * 1.4);
     this.sun.color.set(theme.sun);
     this.sun.intensity = theme.light;
-    this.fill.color.set("#eef6ff");
+    // Shade is cool, light is warm.
+    this.fill.color.set("#e2ebff");
     this.fill.groundColor.set(theme.shade);
     // The sky also lights everything softly and shows in smooth surfaces.
-    this.around?.dispose();
-    const dome = new THREE.Scene();
-    const small = skyOf(theme.sky);
-    small.scale.setScalar(0.05);
-    dome.add(small);
-    this.around = this.light3d.fromScene(dome, 0.04);
-    small.geometry.dispose();
-    small.material.map.dispose();
-    small.material.dispose();
-    this.scene.environment = this.around.texture;
-    this.scene.environmentIntensity = 0.45;
+    this.skies ??= new Map();
+    if (!this.skies.has(course)) {
+      const dome = new THREE.Scene();
+      const small = skyDome(theme.sky, { sun: false });
+      small.scale.setScalar(0.05);
+      dome.add(small);
+      this.skies.set(course, this.light3d.fromScene(dome, 0.04).texture);
+      small.geometry.dispose();
+      small.material.dispose();
+    }
+    this.scene.environment = this.skies.get(course);
+    this.scene.environmentIntensity = 0.6;
     this.fill.intensity = theme.fill;
     this.reach = undefined;
     this.scene.add(group);
   }
 
-  /** Shadows are only drawn around one place, because holes are too long to draw them well everywhere at once. */
-  light(at, far) {
-    const reach = far ? this.size / 2 + 12 : 34;
+  /** Shadows are only drawn around one place, because holes are too long to draw them well everywhere at once. yaw: where the camera looks. */
+  light(at, far, yaw = 0) {
+    const reach = far ? this.size / 2 + 26 : 38;
+    const { camera, mapSize } = this.sun.shadow;
     if (reach !== this.reach) {
       this.reach = reach;
-      Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 260 });
-      this.sun.shadow.camera.updateProjectionMatrix();
+      Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 420 });
+      camera.updateProjectionMatrix();
+      // The soft edge is equally wide in both views.
+      this.sun.shadow.radius = Math.min(6, Math.max(1.6, (0.13 * mapSize.x) / (reach * 2)));
     }
-    // Whole steps keep the edges of shadows from trembling.
-    this.sun.target.position.set(Math.round(at.x / 4) * 4, 0, Math.round(at.z / 4) * 4);
-    this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(48, 104, 36));
+    // More of what lies ahead than of what lies behind
+    const { target } = this.sun;
+    const ahead = far ? 0 : 18;
+    target.position.set(at.x + Math.cos(yaw) * ahead, 0, at.z + Math.sin(yaw) * ahead);
+    // Whole pixels of the shadow map keep the edges of shadows from trembling.
+    const pixel = (reach * 2) / mapSize.x;
+    const right = new THREE.Vector3(0, 1, 0).cross(SUN).normalize();
+    const up = SUN.clone().cross(right);
+    for (const axis of [right, up]) {
+      const along = target.position.dot(axis);
+      target.position.addScaledVector(axis, Math.round(along / pixel) * pixel - along);
+    }
+    this.sun.position.copy(target.position).addScaledVector(SUN, 200);
   }
 
   /** A ball at (x, z) suddenly changed its way. The thing it touched moves for a moment. */
@@ -465,8 +601,11 @@ export class Course {
   }
 
   /** Puts everything that moves in its place. */
-  animate(t, passed) {
+  animate(t, passed, camera) {
     if (!this.hole) return;
+    shared.time.value = (performance.now() / 1000) % 3600;
+    shared.pixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / this.renderer.domElement.clientHeight;
+    this.sky.position.copy(camera.position);
     for (const { m, thing } of this.movers) {
       if (m.type === "spinner") thing.rotation.y = -m.speed * t;
       else if (m.type === "slider") {
@@ -487,5 +626,6 @@ export class Course {
     const cloth = this.flag.geometry.attributes.position;
     for (let i = 0; i < cloth.count; i++) cloth.setZ(i, Math.sin(cloth.getX(i) * 5 - performance.now() / 180) * 0.09 * cloth.getX(i));
     cloth.needsUpdate = true;
+    this.flag.geometry.computeVertexNormals();
   }
 }

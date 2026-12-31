@@ -1,5 +1,6 @@
 import { bust } from "./character.js";
-import { icon } from "./drawing.js";
+import { drawing, icon } from "./drawing.js";
+import { rays } from "./scene-parts.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
 import { filled } from "./stadtlandfluss-shared.js";
@@ -78,6 +79,10 @@ const face = (player) => {
   element.title = player.name;
   return element;
 };
+
+const backdrop = drawing("-600 -400 1200 800", rays(0, 0, 14, "currentColor", 2400));
+backdrop.setAttribute("preserveAspectRatio", "xMidYMid slice");
+$("backdrop").append(backdrop);
 
 // --- Drawing the letter ---
 let reel;
@@ -383,6 +388,7 @@ socket.on("state", (next) => {
   document.body.dataset.phase = shown;
   for (const [name, id] of Object.entries(SECTIONS)) $(id).hidden = name !== shown;
   $("top").hidden = $("foot").hidden = phase === "draw" || phase === "end";
+  $("backdrop").hidden = !$("top").hidden;
   if (phase !== "draw") clearInterval(reel);
   if (shown === "write") renderSheet(isNew);
   resync = false;

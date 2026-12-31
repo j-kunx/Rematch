@@ -1,11 +1,23 @@
 /* The word game with someone who does not know the word. Colours, buttons and dialogs come from style.css. */
 .imposter {
-  --paper: #fff6df;
-  --mark: #ffd04d;
+  --paper: #fff8ec;
+  --mark: #ffd23f;
+  --page: #151d2c;
+  --panel: #2a3650;
+  --line: #546a94;
+  --soft: #bcc6da;
   display: grid;
   grid-template: "top top" auto "table chat" minmax(0, 1fr) "bar chat" auto / minmax(0, 1fr) auto;
   height: 100dvh;
   overflow: hidden;
+}
+
+.imposter::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: repeating-conic-gradient(#1c273b 0 18deg, #151d2c 0 36deg);
 }
 
 /* The slip with the word, what happens now, and the time */
@@ -89,7 +101,7 @@
   inset: 0;
   width: 100%;
   border-radius: 4px;
-  background: #e9dcc0;
+  background: #d9cfbe;
   color: var(--page);
   font-weight: 700;
   touch-action: none;
@@ -101,7 +113,7 @@
   content: "";
   position: absolute;
   inset: auto 0 50%;
-  border-top: 2px dashed #cbbb97;
+  border-top: 2px dashed #b3a78f;
   transform: translateY(-1.3rem);
 }
 .folded .front {
@@ -383,7 +395,7 @@
   color: var(--page);
 }
 .word-card:nth-child(2) {
-  background: #e9dcc0;
+  background: #d9cfbe;
 }
 .scores h3 {
   margin-bottom: 0.5rem;

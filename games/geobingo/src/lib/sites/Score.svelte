@@ -52,7 +52,7 @@
   }
 </script>
 
-<div class="page room">
+<div class="page">
   <div class="cols">
     <main>
       <div class="story">
@@ -132,8 +132,28 @@
 </div>
 
 <style>
+  .page {
+    max-width: 76rem;
+    margin: auto;
+  }
   .story {
-    margin-top: 0.4rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.7rem 2rem;
+    margin: 0.4rem 0 1.8rem;
+  }
+  .text p {
+    max-width: 27rem;
+    margin-top: 0.2rem;
+    color: var(--soft);
+  }
+  .wait {
+    max-width: 17rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+    text-align: right;
+    overflow-wrap: anywhere;
   }
   p .link {
     color: var(--ink);
@@ -211,6 +231,8 @@
     display: flex;
     justify-content: center;
     margin: 0.5rem 0 0.3rem;
+    /* A lighter hill behind the winners. It ends above the name, which needs the darker green. */
+    background: radial-gradient(50% 100% at 50% 100%, var(--green-light) 99.5%, #0000);
   }
   .winner {
     font: 2rem/1.1 Bagel, sans-serif;
@@ -242,6 +264,28 @@
     font: 1.7rem/1 Bagel, sans-serif;
   }
   @media (max-width: 860px) {
+    /* Room for the button that stays at the bottom */
+    .page {
+      padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
+    .story {
+      display: block;
+      margin: 1.2rem 0 1.5rem;
+    }
+    .action {
+      position: fixed;
+      z-index: 2;
+      inset: auto 0 0;
+      padding: 0.7rem 1.1rem calc(0.9rem + env(safe-area-inset-bottom));
+      background: var(--page);
+    }
+    .action .go {
+      width: 100%;
+    }
+    .wait {
+      max-width: none;
+      text-align: center;
+    }
     .finds li {
       grid-template-columns: minmax(0, 1fr);
     }

@@ -1,4 +1,4 @@
-/* The card game with four colours. Colours, buttons and dialogs come from style.css, the cards from lastcard-cards.js. */
+/* The card game with four colours. Buttons and dialogs come from style.css, the cards from lastcard-cards.js. */
 .lastcard {
   --card: 4.6rem;
   --turn: #ffd04d;
@@ -6,6 +6,21 @@
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   height: 100dvh;
   overflow: hidden;
+}
+/* The interface around the table, from TONES.lastcard, BONE and SUN in scene-parts.js. The table keeps the greys of style.css. */
+#sound,
+#mine,
+#picker,
+#overlay,
+#players .said {
+  --ground: #ad1a4a;
+  --page: #310518;
+  --panel: #4d0d28;
+  --line: #a04468;
+  --ink: #fff8ec;
+  --soft: #e6bccb;
+  --sun: #ffd23f;
+  color: var(--ink);
 }
 #sound {
   --key: var(--panel);
@@ -245,7 +260,7 @@
   padding: 1.1rem;
   border-radius: 12px;
   background: var(--panel);
-  box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0007;
+  box-shadow: 0 0 0 2px var(--line), 0 7px 0 var(--page);
   overflow-y: auto;
   transform: translate(-50%, -50%);
 }
@@ -330,7 +345,7 @@
   transform-origin: 0 50%;
 }
 .turn #clock i {
-  background: var(--turn);
+  background: var(--sun);
 }
 #task {
   min-height: 1.5rem;
@@ -358,9 +373,16 @@
   display: none;
 }
 #actions .btn {
+  --edge: #c0a6a0;
   min-height: 2.6rem;
   padding-block: 0.4rem;
   font-size: 1.05rem;
+}
+#actions .go:not(:active) {
+  box-shadow: 0 3px 0 var(--red-dark);
+}
+#actions .go:active {
+  box-shadow: none;
 }
 #hand {
   display: flex;
@@ -434,7 +456,7 @@
   justify-items: center;
   gap: 0.6rem;
   padding: 1rem;
-  background: #03081df2;
+  background: repeating-conic-gradient(from 5deg at 50% 38%, #42091f 0 15deg, var(--page) 0 30deg);
   text-align: center;
   overflow-y: auto;
 }
@@ -470,11 +492,14 @@
   gap: 0.7rem;
   padding: 0.2rem 0.9rem;
   border-radius: 9px;
-  background: var(--panel);
+  background: #65173a;
   text-align: left;
 }
+.results .best {
+  background: var(--ground);
+}
 .results .you .name {
-  color: var(--turn);
+  color: var(--sun);
 }
 .results .rank {
   width: 1.4rem;
@@ -494,6 +519,9 @@
 .results .gained {
   color: var(--soft);
   font-weight: 600;
+}
+.results .best .gained {
+  color: inherit;
 }
 .results .points {
   min-width: 2.6rem;

@@ -64,7 +64,7 @@ const allotment: Hole[] = [
     floors: [lane(-4, -4, 4, 2), lane(-4, -12, -1.6, -4), lane(-1.2, -12, 1.2, -4), lane(1.6, -12, 4, -4), lane(-4, -18, 4, -12)],
     zones: [{ type: "sand", pts: rect(-4, -9, -2.6, -7.9) }],
     bumpers: [[2.1, -7], [3.5, -10]],
-    movers: [{ type: "slider", from: [-0.9, -8], to: [0.9, -8], y: 0, half: [0.6, 0.4], period: 3, phase: 0 }],
+    movers: [{ type: "slider", from: [-0.5, -8], to: [0.5, -8], y: 0, half: [0.6, 0.4], period: 3, phase: 0 }],
   },
   {
     name: "Mole Holes", par: 3, tee: [0, 0], cup: [0, -21.5],
@@ -101,7 +101,7 @@ const dockside: Hole[] = [
   {
     name: "Crane Shift", par: 3, tee: [0, 0], cup: [0, -18.5],
     floors: [lane(-2.5, -20, 2.5, 2), kicker(-0.7, -3.6, 0.7, -1.6, 0, 0.9)],
-    movers: [-5, -10, -15].map((z, i) => ({ type: "slider" as const, from: [-1.5, z] as Vec, to: [1.5, z] as Vec, y: 0, half: [1, 0.5] as Vec, period: 3.4 + i * 0.7, phase: i * 2 })),
+    movers: [-5, -10, -15].map((z, i) => ({ type: "slider" as const, from: [-1.4, z] as Vec, to: [1.4, z] as Vec, y: 0, half: [1, 0.5] as Vec, period: 3.4 + i * 0.7, phase: i * 2 })),
   },
   {
     name: "Slipway", par: 3, tee: [0, 0], cup: [-1.5, -19],

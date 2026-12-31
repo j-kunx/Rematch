@@ -1,5 +1,6 @@
-/* The word game with the bomb. Colours, buttons and dialogs come from style.css. */
+/* The word game with the bomb. Colours, buttons and dialogs come from style.css, those of the start and the result from TONES.fuse in scene-parts.js. */
 .fuse {
+  --sun: #ffd04d;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100dvh;
@@ -20,6 +21,17 @@
 }
 #crowd {
   position: relative;
+  height: 100%;
+}
+
+.rays {
+  position: absolute;
+  inset: 0;
+  color: var(--ray);
+  overflow: hidden;
+  pointer-events: none;
+}
+.rays svg {
   height: 100%;
 }
 
@@ -97,7 +109,7 @@
 .charge i {
   display: block;
   height: 100%;
-  background: #ffd04d;
+  background: var(--sun);
   transition: width 250ms;
 }
 .said {
@@ -115,7 +127,7 @@
 }
 .said mark {
   background: none;
-  color: #ffd04d;
+  color: var(--sun);
 }
 .said.wrong {
   color: var(--alert);
@@ -218,7 +230,7 @@
   opacity: 0.45;
 }
 .mine #text {
-  border-color: #ffd04d;
+  border-color: var(--sun);
   opacity: 1;
 }
 #hint {
@@ -228,6 +240,12 @@
   overflow-wrap: anywhere;
 }
 #overlay {
+  --page: #382002;
+  --ray: #4a2c05;
+  --panel: #241401;
+  --line: #94713c;
+  --ink: #fff8ec;
+  --soft: #dccbb0;
   position: fixed;
   z-index: 1;
   inset: 0;
@@ -236,8 +254,12 @@
   justify-items: center;
   gap: 0.6rem;
   padding: 1rem;
-  background: #03081df2;
+  background: var(--page);
+  color: var(--ink);
   text-align: center;
+}
+#overlay > :not(.rays) {
+  position: relative;
 }
 #overlay h1 {
   font: 2.8rem/1.1 Bagel, sans-serif;
@@ -248,7 +270,7 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.portrait {
+.winner {
   width: 9rem;
 }
 
@@ -278,6 +300,7 @@
     transform: translate(-50%, -50%) scale(0.2);
   }
   35% {
+    opacity: 1;
     transform: translate(-50%, -50%) scale(1.25);
   }
   to {

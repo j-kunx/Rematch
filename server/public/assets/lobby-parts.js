@@ -101,8 +101,8 @@ export const language = (act) =>
 // --- Teams ---
 export const TEAMS = ["Red", "Blue", "Yellow", "Green"];
 
-/** Who is in which team. Everyone can change their own, and the host can move others. */
-export function teamPicker(act, names) {
+/** Who is in which team. Everyone can change their own, and the host can move others. `notes` go below the names. */
+export function teamPicker(act, names, { word = "team", notes = [] } = {}) {
   const element = el("div", { className: "teams" });
   let last;
   return {
@@ -113,15 +113,15 @@ export function teamPicker(act, names) {
       if (now === last) return;
       last = now;
       element.replaceChildren(...names.slice(0, teams).map((name, team) => {
-        const join = el("button", { type: "button", className: "link", disabled: picks[you] === team }, picks[you] === team ? "Your team" : "Join");
+        const join = el("button", { type: "button", className: "link", disabled: picks[you] === team }, picks[you] === team ? `Your ${word}` : "Join");
         join.addEventListener("click", () => act("team", { team }));
         const people = members.filter((m) => picks[m.id] === team).map((m) => {
           if (!isHost || m.id === you) return el("li", {}, m.name);
-          const move = el("button", { type: "button", title: "Move to the next team" }, m.name);
+          const move = el("button", { type: "button", title: `Move to the next ${word}` }, m.name);
           move.addEventListener("click", () => act("team", { id: m.id, team: (team + 1) % teams }));
           return el("li", {}, move);
         });
-        return el("section", { className: `team team${team}` }, el("div", { className: "head" }, el("h3", {}, name), join), el("ul", {}, ...people));
+        return el("section", { className: `team team${team}` }, el("div", { className: "head" }, el("h3", {}, name), join), ...(notes[team] ? [el("p", { className: "quiet" }, notes[team])] : []), el("ul", {}, ...people));
       }));
     },
   };

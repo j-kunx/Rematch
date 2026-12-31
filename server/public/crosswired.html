@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Crosswired on Rematch</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/crosswired.css" />
+    <link rel="modulepreload" href="/assets/three.module.js" />
+    <link rel="modulepreload" href="/assets/three.core.js" />
+    <script src="/assets/crosswired-game.js" type="module"></script>
+  </head>
+  <body class="crosswired">
+    <canvas id="view" aria-label="A bomb on a table in a submarine, with everyone around it"></canvas>
+    <div id="status"><b id="role"></b><span id="count"></span><span id="strikes"></span></div>
+    <button class="key" type="button" id="mic" hidden></button>
+    <button class="key" type="button" id="sound"></button>
+    <section id="panel" hidden></section>
+    <ul id="people" aria-label="Players"></ul>
+    <p id="callout" role="status"></p>
+    <p id="tip" hidden></p>
+    <div id="gestures" role="toolbar" aria-label="Your hand" hidden></div>
+    <div id="wheel" role="menu" aria-label="Gestures" hidden></div>
+    <div class="notices"><p id="connection" role="status"></p></div>
+  </body>
+</html>

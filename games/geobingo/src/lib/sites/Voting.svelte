@@ -154,7 +154,7 @@
   </div>
 
   <div class="controls">
-    <div class="by">
+    <div class="finder">
       {#if capture.player}
         <Person player={capture.player} size="3.25rem" note={foundAfter} />
       {:else}
@@ -310,14 +310,14 @@
     align-items: center;
     gap: 0.8rem 1.5rem;
   }
-  .by {
+  .finder {
     flex: 1 1 11rem;
     min-width: 0;
   }
-  .by p {
+  .finder p {
     font-weight: 650;
   }
-  .by small {
+  .finder small {
     display: block;
     color: var(--soft);
     font-size: 0.9rem;
@@ -440,7 +440,7 @@
       flex-direction: column;
       align-items: stretch;
     }
-    .by {
+    .finder {
       flex: none;
     }
     .go-on {

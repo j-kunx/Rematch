@@ -19,6 +19,10 @@ Written for this project. It follows the rules of [skribbl.io](https://skribbl.i
 
 Written for this project. It contains no music, only a list of artists and titles. During a game the server fetches 30-second previews and covers from [Deezer](https://www.deezer.com/) or [Apple](https://music.apple.com/). They belong to their owners.
 
+## Poster Guess
+
+Written for this project. It contains no posters, only a list of titles. During a game the server fetches the posters of movies from [Wikipedia](https://en.wikipedia.org/), of series from [TVmaze](https://www.tvmaze.com/) (CC BY-SA) and of anime from [AniList](https://anilist.co/). They belong to their owners.
+
 ## Lügen
 
 Written for this project, with its own cards and code. The rules are those of the traditional card game, also known as Cheat.
@@ -52,7 +56,11 @@ Written for this project, with its own holes, drawings and rules. How the ball r
 
 ## Curves, Blast, Tanks, Sketch Phone, Punchline, Imposter, Last Card, Stadt Land Fluss, Type Race and Turf
 
-Written for this project, with their own code, drawings, words and texts. Their rules follow well-known games: Achtung, die Kurve, Bomberman, ShellShock Live, Gartic Phone, Quiplash, Undercover, UNO, Stadt Land Fluss, TypeRacer and Paper.io. They share nothing else with them and are not connected to their makers.
+Written for this project, with their own code, drawings, words and texts. Their rules follow well-known games: slither.io, Bomberman, ShellShock Live, Gartic Phone, Quiplash, Undercover, UNO, Stadt Land Fluss, TypeRacer and Paper.io. They share nothing else with them and are not connected to their makers.
+
+## Crosswired
+
+Written for this project, with its own name, drawings, puzzles, texts and code. A blind, a deaf and a mute player who defuse a bomb together are the idea of [BOMBANANA!](https://store.steampowered.com/app/4656000/BOMBANANA/), and so are the first-person view, the case on the table and the outlines that the blind player sees. It is not connected to its makers and contains none of their artwork, sounds, texts or code.
 
 ## Cloudstead
 

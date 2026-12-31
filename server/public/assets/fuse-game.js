@@ -1,5 +1,6 @@
 import { bust } from "./character.js";
 import { drawing, icon } from "./drawing.js";
+import * as art from "./scene-parts.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
 
@@ -33,6 +34,12 @@ const keg = () => drawing("0 0 200 220", `
 const burst = () => drawing("0 0 200 200", `
   <path d="M100 4l18 42 38-28-8 46 48 0-36 34 34 32-48 0 10 46-40-26-16 44-18-44-40 26 10-46-48 0 34-32L4 64l48 0-8-46 38 28z" fill="#ff7a2e"/>
   <path d="M100 42l12 26 26-14-6 28 28 6-24 18 20 22-30 0 4 28-24-16-10 26-10-26-24 16 4-28-30 0 20-22-24-18 28-6-6-28 26 14z" fill="#ffd04d"/>`);
+/** Behind the start and the result */
+function rays() {
+  const picture = drawing("-500 -500 1000 1000", art.rays(0, 0, 13, "currentColor", 2000));
+  picture.setAttribute("preserveAspectRatio", "xMidYMid slice");
+  return picture;
+}
 const heart = () => drawing("0 0 24 24", '<path d="M12 21C5 15.500 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7.500-10 13z" fill="currentColor"/>');
 $("keg").querySelector(".body").prepend(keg());
 $("arrow").append(drawing("0 0 100 60", '<path d="M4 21h52V5l38 25-38 25V39H4z" fill="#ffd04d" stroke="#6a3503" stroke-width="5" stroke-linejoin="round"/>'));
@@ -173,11 +180,12 @@ function renderOverlay() {
   const { phase, winner, players, longest } = state;
   $("overlay").hidden = phase !== "ready" && phase !== "end";
   if (phase === "ready") {
-    $("overlay").replaceChildren(el("h1", "", "Get ready"), el("p", "", "Type a word with the letters on the bomb before it goes off."), el("p", "", state.comeback ? "Long words fill your bar and win back a life." : "The last one standing wins."));
+    $("overlay").replaceChildren(el("div", "rays", rays()), el("h1", "", "Get ready"), el("p", "", "Type a word with the letters on the bomb before it goes off."), el("p", "", state.comeback ? "Long words fill your bar and win back a life." : "The last one standing wins."));
   } else if (phase === "end") {
     const best = players.find((player) => player.id === winner);
     $("overlay").replaceChildren(
-      ...(best ? [el("div", "portrait", bust(best.avatar))] : []),
+      el("div", "rays", rays()),
+      ...(best ? [el("div", "winner", bust(best.avatar))] : []),
       el("h1", "", best ? `${best.name} wins!` : "Nobody wins"),
       ...(best ? [el("p", "", `${best.wins} ${best.wins === 1 ? "win" : "wins"} in this room`)] : []),
       ...(longest ? [el("p", "", `Longest word: ${longest.word} (${longest.name})`)] : []));

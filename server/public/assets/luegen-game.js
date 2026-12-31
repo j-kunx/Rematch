@@ -1,6 +1,7 @@
 import { cardFace } from "./cards.js";
 import { bust } from "./character.js";
 import { drawing, icon } from "./drawing.js";
+import { ace, at, back as redBack, COAL, open, RED, RED_LIGHT, spade, stand } from "./scene-parts.js";
 import { io } from "./socket.io.js";
 import { play, soundOn, toggleSound } from "./sounds.js";
 
@@ -251,6 +252,13 @@ function news() {
     return `${you ? "You lay" : `${nameOf(id)} lays`} four ${RANKS[rank][1]} aside.`;
   }).join(" ");
 }
+/** The liar from the game's picture, with an ace among the cards */
+function cheat() {
+  const picture = drawing("0 0 480 300", stand({ skin: "cream", hair: "hat", eyes: open({ look: [-13, 1], brow: "cocky" }), mouth: "sly" }, 214, 326, 290, -3) +
+    [-26, -9, 8, 25].map((turn, i) => at(330, 500, turn, at(0, -238, 0, i === 2 ? ace(spade, COAL) : redBack(RED, RED_LIGHT), 1.25))).join(""));
+  picture.setAttribute("preserveAspectRatio", "xMidYMax meet");
+  return picture;
+}
 function renderOverlay() {
   const { phase, winner, liar, spare } = state;
   $("overlay").hidden = phase !== "ready" && phase !== "end";
@@ -260,6 +268,7 @@ function renderOverlay() {
       el("p", "", "Get rid of all your cards. Say what you play, and lie if you have to."),
       el("p", "", "Whoever holds four aces loses."),
       spare ? el("p", "", `${spare} cards stay out of the game, and nobody knows which.`) : "",
+      el("div", "cheat", cheat()),
     ].filter(Boolean));
   } else if (phase === "end") {
     const best = player(winner);

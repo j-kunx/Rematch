@@ -1,12 +1,14 @@
 // Draws the board of Cloudstead in layers. All positions come from cloudstead-geometry.js.
 import * as art from "./cloudstead-art.js";
 import { artAnchors, COAST, createLayout, edgeEndpoints, G, hexCenter, hexCorners, SIZE, verify, vertexPosition } from "./cloudstead-geometry.js";
-import { CREAM, GOODS, SEATS, SLATE } from "./cloudstead-look.js";
+import { BARE, CREAM, GOODS, SEA, SEA_LIGHT, SEATS, SLATE } from "./cloudstead-look.js";
 import { drawing } from "./drawing.js";
 
 /** From the bottom to the top. The page around the board is layer 7. */
 const LAYERS = ["sea", "island", "fields", "numbers", "roads", "pieces", "storm", "debug"];
 const ZOOM = 3;
+/** Hard shadows on the sea. */
+const DEEP = "#114f49";
 const list = (points) => points.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
 const polygon = (points, more) => `<polygon points="${list(points)}" stroke-linejoin="round" ${more}/>`;
 const put = ({ x, y }, body, more = "") => `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"${more}>${body}</g>`;
@@ -28,26 +30,35 @@ export function createBoard(board) {
   const box = layout.bounds(ports);
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
-  layer.sea.innerHTML = `<defs>
-      <radialGradient id="sea" gradientUnits="userSpaceOnUse" cx="${middle.x}" cy="${middle.y}" r="1100"><stop offset="0" stop-color="#8fbdb8"/><stop offset=".55" stop-color="#6fa5a3"/><stop offset="1" stop-color="#47797c"/></radialGradient>
-      <linearGradient id="bevel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="${SLATE}" stop-opacity=".22"/></linearGradient>
-      <filter id="shore" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#17363b" flood-opacity=".42"/></filter>
-      <filter id="lift" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="2.500" stdDeviation="2" flood-color="#17363b" flood-opacity=".35"/></filter>
-    </defs><rect x="-6000" y="-6000" width="12000" height="12000" fill="url(#sea)"/>`;
+  // Two flat shapes: the sea, and a lighter round one around the land
+  const reach = Math.hypot(box.width, box.height) * 0.56;
+  layer.sea.innerHTML = `<rect x="-6000" y="-6000" width="12000" height="12000" fill="${SEA}"/><circle cx="${middle.x}" cy="${middle.y}" r="${reach}" fill="${SEA_LIGHT}"/>`;
 
   // The outline is half of its width further out than the shape, so the shore ends exactly at COAST
   const rim = (reach, color) => cells.map(([q, r]) => polygon(hexCorners(q, r, G / 2 + reach - 6), `fill="${color}" stroke="${color}" stroke-width="12"`)).join("");
   const harbours = board.docks.map(({ edge, good }) => {
     const { center, corners, piers } = layout.portAnchor(edge);
-    const planks = piers.map(([a, b]) => `<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="#7a5b3e" stroke-width="13"/><path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="#a98357" stroke-width="9" stroke-dasharray="4.500 1.500"/>`).join("");
-    return `<g data-harbour="${edge}">${planks}${polygon(corners, `fill="${CREAM}"`)}${polygon(corners.map((p) => ({ x: center.x + (p.x - center.x) * 0.9, y: center.y + (p.y - center.y) * 0.9 })), `fill="none" stroke="${art.harbourColor(good)}" stroke-width="5"`)}${put(center, art.harbourSign(good))}</g>`;
+    const planks = piers.map(([a, b]) => `<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="#5a3413" stroke-width="13"/><path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="#c98a4b" stroke-width="9" stroke-dasharray="4.500 1.500"/>`).join("");
+    return `<g data-harbour="${edge}">${planks}${polygon(corners.map(({ x, y }) => ({ x, y: y + 6 })), `fill="${DEEP}"`)}${polygon(corners, `fill="${CREAM}"`)}${polygon(corners.map((p) => ({ x: center.x + (p.x - center.x) * 0.9, y: center.y + (p.y - center.y) * 0.9 })), `fill="none" stroke="${art.harbourColor(good)}" stroke-width="5"`)}${put(center, art.harbourSign(good))}</g>`;
   }).join("");
-  layer.island.innerHTML = `<g filter="url(#shore)">${rim(COAST, "#d8c49a")}</g>${rim(COAST - 5, "#efe2c2")}<g filter="url(#lift)">${harbours}</g>`;
+  layer.island.innerHTML = `<g transform="translate(0 14)">${rim(COAST, DEEP)}</g>${rim(COAST, "#cfae6c")}${rim(COAST - 5, "#f6e3b6")}${harbours}`;
 
+  const tones = (good) => GOODS[good] ?? BARE;
+  /** A thin edge inside a field: bright where the light comes from, dark on the other side. */
+  const bevel = (q, r, { light, dark }) => {
+    const middle = hexCenter(q, r);
+    const corners = hexCorners(q, r, -2.5);
+    const sides = { [light]: "", [dark]: "" };
+    corners.forEach((a, i) => {
+      const b = corners[(i + 1) % 6];
+      sides[(a.x + b.x) / 2 - middle.x + (a.y + b.y) / 2 - middle.y < 0 ? light : dark] += `M${a.x.toFixed(2)} ${a.y.toFixed(2)}L${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
+    });
+    return Object.entries(sides).map(([color, d]) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/>`).reverse().join("");
+  };
   layer.fields.innerHTML = board.isles.map(({ q, r, good }) =>
-    polygon(hexCorners(q, r), `fill="${good ? GOODS[good].color : "#cfc3a8"}"`) + put(hexCenter(q, r), art.ground) + (good ? artAnchors(q, r).map((spot, i) => put(spot, art.fieldArt(good, i === 1))).join("") : "") +
-    polygon(hexCorners(q, r, -2.5), 'fill="none" stroke="url(#bevel)" stroke-width="5"')).join("");
-  layer.numbers.innerHTML = `<g filter="url(#lift)">${board.isles.map(({ q, r, number }, i) => (number ? put(hexCenter(q, r), art.medallion(number), ` data-isle="${i}"`) : "")).join("")}</g>`;
+    polygon(hexCorners(q, r), `fill="${tones(good).color}"`) + put(hexCenter(q, r), art.ground(tones(good).dark)) + (good ? artAnchors(q, r).map((spot, i) => put(spot, art.fieldArt(good, i === 1))).join("") : "") +
+    bevel(q, r, tones(good))).join("");
+  layer.numbers.innerHTML = board.isles.map(({ q, r, good, number }, i) => (number ? put(hexCenter(q, r), art.medallion(number, tones(good).dark), ` data-isle="${i}"`) : "")).join("");
 
   const colorOf = (state, id) => SEATS[state.players.find((one) => one.id === id).seat].color;
   let shown = new Set();
@@ -56,11 +67,11 @@ export function createBoard(board) {
     const now = new Set([...state.bridges.map((one) => one.edge), ...state.buildings.map((one) => one.vertex + one.kind)]);
     const fresh = (key) => (shown.size && !shown.has(key) ? ' class="new"' : "");
     layer.roads.innerHTML = state.bridges.map(({ edge, id }) => `<g data-edge="${edge}"${fresh(edge)}>${art.road(edgeEndpoints(edge), colorOf(state, id))}</g>`).join("");
-    layer.pieces.innerHTML = `<g filter="url(#lift)">${state.buildings.map(({ vertex, id, kind }) => put(vertexPosition(vertex), `<g${fresh(vertex + kind)}>${art[kind](colorOf(state, id))}</g>`, ` data-vertex="${vertex}"`)).join("")}</g>`;
+    layer.pieces.innerHTML = state.buildings.map(({ vertex, id, kind }) => put(vertexPosition(vertex), `<g${fresh(vertex + kind)}>${art.shadow(kind)}</g>`) + put(vertexPosition(vertex), `<g${fresh(vertex + kind)}>${art[kind](colorOf(state, id))}</g>`, ` data-vertex="${vertex}"`)).join("");
     shown = now;
     const { q, r } = board.isles[state.storm];
     layer.storm.querySelector(".token")?.remove();
-    layer.storm.insertAdjacentHTML("afterbegin", put(hexCenter(q, r), art.storm, ' class="token" filter="url(#lift)"'));
+    layer.storm.insertAdjacentHTML("afterbegin", put(hexCenter(q, r), art.storm, ' class="token"'));
   }
   /** Lights up fields that just gave something. */
   function glow(isles) {

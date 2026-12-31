@@ -1,7 +1,14 @@
-/* The Street View duel. Colours, buttons and dialogs come from style.css. */
+/* The Street View duel. Buttons and dialogs come from style.css, the look from docs/art-direction.md. */
 .geoduel {
+  /* The game's deep tone from scene-parts.js, and lighter steps of it */
+  --page: #232804;
+  --panel: #3d450b;
+  --line: #6b771b;
+  --soft: #cbceb9;
   --team0: #d23a22;
+  --team0-dark: #962413;
   --team1: #3566d6;
+  --team1-dark: #2145a0;
   height: 100dvh;
   overflow: hidden;
 }
@@ -34,11 +41,20 @@
   gap: 1rem;
   pointer-events: none;
 }
-.side {
+/* Everything in a team's colour has a hard shadow side. */
+.side,
+.pin,
+.score,
+.versus ul {
   --team: var(--team0);
+  --shade: var(--team0-dark);
 }
-.side.blue {
+.side.blue,
+.pin.blue,
+.score.blue,
+.versus ul.blue {
   --team: var(--team1);
+  --shade: var(--team1-dark);
 }
 .health {
   position: relative;
@@ -52,11 +68,11 @@
   position: absolute;
   inset: 0;
   transform-origin: 0 50%;
-  background: #fff;
+  background: #fff8ec;
   transition: transform 900ms 500ms ease-in;
 }
 .health i + i {
-  background: var(--team);
+  background: linear-gradient(var(--team) 68%, var(--shade) 68%);
   transition: transform 350ms ease-out;
 }
 #theirs .health i {
@@ -118,7 +134,7 @@
 .under .multiplier {
   padding: 0.1rem 0.55rem;
   border-radius: 7px;
-  background: #ffd04d;
+  background: #ffd23f;
   color: var(--page);
   font: 1.15rem/1.5 Bagel, sans-serif;
 }
@@ -143,7 +159,7 @@
   top: 0;
   left: 50%;
   border: 0.35rem solid transparent;
-  border-top-color: #ffd04d;
+  border-top-color: #ffd23f;
   border-bottom: 0;
   transform: translateX(-50%);
 }
@@ -308,30 +324,27 @@
 }
 
 .pin {
-  --team: var(--team0);
   position: absolute;
   width: 2.9rem;
   transform: translate(-50%, -100%);
   pointer-events: none;
 }
-.pin.blue {
-  --team: var(--team1);
-}
 .pin .head {
   position: relative;
   padding: 0.15rem;
-  border: 3px solid var(--team);
+  border: 3px solid;
+  border-color: var(--team) var(--shade) var(--shade) var(--team);
   border-radius: 50%;
-  background: #fff;
+  background: #fff8ec;
   overflow: hidden;
 }
 .pin .head + i {
   display: block;
-  width: 0;
+  width: 0.84rem;
+  height: 0.7rem;
   margin: -2px auto 0;
-  border: 0.42rem solid transparent;
-  border-top: 0.7rem solid var(--team);
-  border-bottom: 0;
+  background: linear-gradient(90deg, var(--team) 50%, var(--shade) 50%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 .pin.drop {
   animation: drop 260ms ease-out;
@@ -362,7 +375,7 @@
   height: 1rem;
   border: 3px solid var(--page);
   border-radius: 50%;
-  background: #ffd04d;
+  background: #ffd23f;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -371,7 +384,7 @@
   content: "";
   position: absolute;
   inset: -1.3rem;
-  border: 4px solid #ffd04d;
+  border: 4px solid #ffd23f;
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--page), inset 0 0 0 2px var(--page);
   animation: ping 1.5s ease-out infinite both;
@@ -385,7 +398,7 @@
   left: 50%;
   padding: 0 0.4rem;
   border-radius: 5px;
-  background: #ffd04d;
+  background: #ffd23f;
   color: var(--page);
   font: 650 0.8rem/1.5 Schibsted, sans-serif;
   white-space: nowrap;
@@ -393,7 +406,7 @@
 }
 #pinged,
 #open.pinged {
-  background: #ffd04d;
+  background: #ffd23f;
   color: var(--page);
 }
 #pinged {
@@ -423,11 +436,7 @@
   gap: 1rem;
 }
 .score {
-  --team: var(--team0);
   overflow-wrap: anywhere;
-}
-.score.blue {
-  --team: var(--team1);
 }
 .score b,
 .damage b {
@@ -441,7 +450,7 @@
   height: 5px;
   margin-top: 0.45rem;
   border-radius: 3px;
-  background: var(--team);
+  background: linear-gradient(var(--team) 60%, var(--shade) 60%);
 }
 .damage small {
   display: block;
@@ -461,7 +470,7 @@
   animation: beat 350ms ease-out;
 }
 .damage b {
-  color: #ffd04d;
+  color: #ffd23f;
 }
 #result h2 {
   margin-bottom: 0.4rem;
@@ -491,6 +500,20 @@
   color: var(--soft);
   font-weight: 600;
 }
+/* Two flat shapes behind the text, and the world below it before a round */
+.backdrop {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  height: 100%;
+}
+.planet {
+  position: fixed;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 17dvh;
+  overflow: visible;
+}
 .versus {
   display: flex;
   align-items: center;
@@ -502,7 +525,6 @@
   font: 1.8rem/1 Bagel, sans-serif;
 }
 .versus ul {
-  --team: var(--team0);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -510,10 +532,7 @@
   max-width: 24rem;
   padding: 0.9rem;
   border-radius: 12px;
-  background: var(--team);
-}
-.versus ul.blue {
-  --team: var(--team1);
+  background: linear-gradient(105deg, var(--team) 76%, var(--shade) 76%);
 }
 .versus li {
   width: 5.6rem;
@@ -534,7 +553,7 @@
 #overlay th,
 #overlay td {
   padding: 0.45rem 0.6rem;
-  border-bottom: 1px solid var(--panel);
+  border-bottom: 1px solid var(--line);
   text-align: right;
 }
 #overlay th {
@@ -666,6 +685,12 @@
   #overlay td {
     padding: 0.35rem 0.3rem;
     font-size: 0.85rem;
+  }
+}
+/* No room for the world below the text */
+@media (max-height: 640px) {
+  .planet {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
